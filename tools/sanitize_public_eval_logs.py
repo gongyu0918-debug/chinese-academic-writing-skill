@@ -60,6 +60,8 @@ def redact_text(text: str) -> tuple[str, int]:
 
 
 def load_text_files(root: Path, report_path: Path | None = None) -> dict[Path, bytes]:
+    if not root.exists() or not root.is_dir():
+        raise FileNotFoundError(f"evidence directory does not exist: {root}")
     files: dict[Path, bytes] = {}
     for path in sorted(root.rglob("*")):
         if not path.is_file() or path.suffix.lower() not in TEXT_SUFFIXES:

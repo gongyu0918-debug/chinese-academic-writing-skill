@@ -464,6 +464,49 @@ class CitationAuditTests(unittest.TestCase):
         self.assertTrue(any("王五" in d and "2021" in d for d in missing_details))
         self.assertFalse(any("van der waals" in d or "欧阳修" in d or "李四" in d for d in missing_details))
 
+    def test_code_math_zero_index_gov_doc_and_spaced_reference_brackets(self) -> None:
+        text = (
+            "财政部财综[2016]54号文指出相关要求[9]。\n"
+            "伪代码 Door[0] 与闭区间 $x \\in [0, 1]$ 及 `arr[2]` 不计入引文。\n"
+            "# 第六章 参 考 文 献\n"
+            "[ 9 ] Jeri Eckhart-Queenan. Pay-What-It-Takes Philanthropy, 2016.\n"
+            "## 附录 A 调查问卷\n"
+            "[1] 您的年龄段？\n"
+            "[2] 您的从业年限？\n"
+        )
+        report = AUDIT.analyze(text)
+        self.assertEqual([9], [9] if report["summary"]["unique_numeric_citations"] == 1 else [])
+        self.assertEqual(1, report["summary"]["listed_numeric_references"])
+        self.assertNotIn("missing-reference-entry", finding_codes(report))
+        self.assertNotIn("duplicate-reference-id", finding_codes(report))
+        self.assertNotIn("unused-reference-entry", finding_codes(report))
+
+    def test_real_paper_translated_surnames_he_names_institutions_and_multiline_apa(self) -> None:
+        text = (
+            "现代社会的科技加速逻辑（罗萨，2017）与供应链协同（Park et al., 2004；Jiang, Zhang, et al., 2022）值得关注。\n"
+            "这一结论得到了刘和平（2023）与官方报告（中华人民共和国国家卫生健康委员会，2019）的支持。\n"
+            "“十四五”规划纲要（2021）与新冠疫情冲击（2020）改变了行业环境。\n"
+            "参 考 文 献\n"
+            "哈特穆特·罗萨，2017，《新异化的诞生》，上海人民出版社。\n"
+            "刘和平, 2023. 治理机制研究[J]. 公共管理, 10(2): 1-12.\n"
+            "中华人民共和国国家卫生健康委员会. (2019). 健康中国行动(2019—2030年).\n"
+            "Park, N. K., J. M. Mezias & J. Song, 2004, “A Resource-based View of Strategic Alliances,” Journal of Management.\n"
+            "Jiang, Y., Zhang, L.,\n"
+            "& Wang, H. (2022). Measurement invariance. Acta Psychologica Sinica, 54(3), 200-212.\n"
+        )
+        report = AUDIT.analyze(text)
+        codes = finding_codes(report)
+        self.assertNotIn("missing-author-year-reference", codes)
+        self.assertNotIn("unused-author-year-reference", codes)
+        self.assertEqual(5, report["summary"]["listed_author_year_references"])
+        self.assertEqual(1.0, report["summary"]["author_year_reference_utilization"])
+
+    def test_proposal_mode_and_table_result_sentences_avoid_false_uncited_claims(self) -> None:
+        proposal_text = "本课题拟采用半结构化访谈收集20名受访者资料，计划于2026年10月完成编码。"
+        empirical_text = "表 3 回归结果表明，信贷约束系数在1%水平上显著降低畜群调整概率。"
+        self.assertEqual(0, AUDIT.analyze(proposal_text, mode="proposal")["summary"]["claim_candidates"])
+        self.assertEqual(0, AUDIT.analyze(empirical_text, mode="general")["summary"]["claim_candidates"])
+
 
 if __name__ == "__main__":
     unittest.main()

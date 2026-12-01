@@ -42,6 +42,8 @@ class PublicLogSanitizerTests(unittest.TestCase):
             root = Path(tmp)
             (root / "note.md").write_text("internal host chatgpt.com", encoding="utf-8")
             self.assertEqual(["note.md"], SANITIZER.check_public_tree(root))
+            with self.assertRaises(FileNotFoundError):
+                SANITIZER.check_public_tree(root / "missing-subdir")
 
     def test_apply_backs_up_and_propagates_nested_hash_references(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

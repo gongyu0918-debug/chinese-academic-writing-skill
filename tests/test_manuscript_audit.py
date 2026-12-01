@@ -297,6 +297,26 @@ class ManuscriptAuditTests(unittest.TestCase):
         self.assertEqual(2, clash.returncode)
         self.assertEqual("", clash.stdout)
 
+    def test_gbt7713_bilingual_abbreviations_and_latex_comments_references_are_handled(self) -> None:
+        header_comment = "% Copyright 2023 Graduate Thesis Template\n" * 5
+        ch1 = (
+            header_comment
+            + "本文引入大语言模型（Large Language Model, LLM）与倾向得分匹配（Propensity Score Matching，简称 PSM）分析文本。\n"
+            + "后文继续考察 LLMs 与 PSM 的表现。\n"
+        )
+        ch2 = (
+            header_comment
+            + "大语言模型在本章保持一致。\n"
+            + "# 第六章 参 考 文 献\n"
+            + "[1] 张三. 大模型应用综述[J]. 软件学报, 2025.\n"
+        )
+        report = AUDIT.analyze(
+            [("ch1.tex", ch1), ("ch2.tex", ch2)],
+            term_groups=[("大语言模型", "大模型")],
+            abbreviations=["LLM", "PSM"],
+        )
+        self.assertEqual([], report["findings"])
+
 
 if __name__ == "__main__":
     unittest.main()

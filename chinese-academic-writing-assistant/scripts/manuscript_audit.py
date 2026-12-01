@@ -17,12 +17,17 @@ from dataclasses import asdict, dataclass
 
 sys.dont_write_bytecode = True
 
-from prose_lint import InputReadError, read_text
+from prose_lint import (
+    InputReadError,
+    POST_REFERENCE_HEADING,
+    REFERENCE_HEADING,
+    read_text,
+)
 
 
 LATEX_LABEL = re.compile(r"\\label\{([^{}\n]+)\}")
 LATEX_REF = re.compile(r"\\(?:ref|pageref|nameref|autoref|eqref|cref|Cref|vref|Vref)\{([^{}\n]+)\}")
-HEADING = re.compile(r"^\s*#{1,6}\s+")
+HEADING = re.compile(r"^\s*(?:#{1,6}\s+|\d+(?:\.\d+){1,3}\s+\S|第[一二三四五六七八九十百\d]+[章节部分]\s+)")
 TABLE_ROW = re.compile(r"^\s*\|")
 LATEX_CONTROL_LINE = re.compile(r"^\s*\\(?:label|ref|pageref|nameref|autoref|eqref|cref|Cref|vref|Vref)\{[^{}\n]+\}\s*$")
 FENCE_LINE = re.compile(r"^ {0,3}(?P<fence>`{3,}|~{3,})(?P<info>[^\r\n]*)$")
@@ -30,6 +35,8 @@ LATEX_CODE_ENV = re.compile(r"(?s)\\begin\{(?:verbatim|Verbatim|lstlisting|minte
 LATEX_CODE_TOKEN = re.compile(r"\\(?P<action>begin|end)\{(?P<name>verbatim|Verbatim|lstlisting|minted|comment)\}")
 INLINE_CODE = re.compile(r"`+[^`\n]*`+")
 LATEX_COMMENT = re.compile(r"(?m)(?<!\\)%[^\n]*$")
+INLINE_QUOTE = re.compile(r"“[^”\n]*”|「[^」\n]*」|『[^』\n]*』|《[^》\n]*》")
+URL_OR_LATEX_CMD = re.compile(r"https?://[^\s<>，。；：！？、“”‘’（）【】]+|\\(?:cite|ref|pageref|nameref|autoref|eqref|cref|Cref|vref|Vref|label|url)\w*\{[^{}\n]+\}")
 
 
 @dataclass(frozen=True)
@@ -155,6 +162,30 @@ def latex_scan_text(text: str) -> str:
     return masked
 
 
+def mask_reference_section(text: str) -> str:
+    in_references = False
+    out: list[str] = []
+    for line in text.splitlines(keepends=True):
+        stripped = line.strip()
+        if in_references and POST_REFERENCE_HEADING.match(stripped):
+            in_references = False
+        if REFERENCE_HEADING.match(stripped):
+            in_references = True
+        if in_references:
+            out.append(re.sub(r"[^\r\n]", " ", line))
+        else:
+            out.append(line)
+    return "".join(out)
+
+
+def prose_body_scan_text(text: str, *, mask_quotes: bool = False) -> str:
+    masked = latex_scan_text(mask_reference_section(text))
+    masked = mask_preserving_newlines(masked, URL_OR_LATEX_CMD)
+    if mask_quotes:
+        masked = mask_preserving_newlines(masked, INLINE_QUOTE)
+    return masked
+
+
 def parse_term_group(value: str) -> tuple[str, ...]:
     terms = tuple(dict.fromkeys(part.strip() for part in value.split("|") if part.strip()))
     if len(terms) < 2:
@@ -225,7 +256,8 @@ def find_term_group_locations(
     documents: list[tuple[str, str]], group: tuple[str, ...]
 ) -> dict[str, list[Location]]:
     result: dict[str, list[Location]] = defaultdict(list)
-    for path, text in documents:
+    for path, raw_text in documents:
+        text = prose_body_scan_text(raw_text, mask_quotes=True)
         candidates: list[tuple[int, int, str]] = []
         for term in group:
             candidates.extend(
@@ -254,7 +286,8 @@ def analyze(
     refs: dict[str, list[Location]] = defaultdict(list)
 
     for path, text in documents:
-        for line_no, paragraph in paragraphs(text):
+        body_prose = prose_body_scan_text(text)
+        for line_no, paragraph in paragraphs(body_prose):
             key = normalize_prose(paragraph)
             if len(key) < minimum_duplicate_chars:
                 continue
@@ -329,15 +362,20 @@ def analyze(
             )
 
     for abbreviation in dict.fromkeys(abbreviations or []):
-        token = re.compile(rf"(?<![A-Za-z0-9]){re.escape(abbreviation)}(?![A-Za-z0-9])")
-        definition = re.compile(rf"[（(]\s*{re.escape(abbreviation)}\s*[）)]")
+        token = re.compile(rf"(?<![A-Za-z0-9]){re.escape(abbreviation)}s?(?![A-Za-z0-9])")
+        definition = re.compile(
+            rf"[（(][^（）()\n]{{0,80}}?(?<![A-Za-z0-9]){re.escape(abbreviation)}s?(?![A-Za-z0-9])\s*[）)]"
+        )
         occurrences: list[tuple[int, int, Location]] = []
         definitions: list[tuple[int, int, Location]] = []
-        for document_index, (path, text) in enumerate(documents):
+        for document_index, (path, raw_text) in enumerate(documents):
+            text = prose_body_scan_text(raw_text)
             for match in token.finditer(text):
                 occurrences.append((document_index, match.start(), Location(path, text.count("\n", 0, match.start()) + 1)))
             for match in definition.finditer(text):
-                definitions.append((document_index, match.start(), Location(path, text.count("\n", 0, match.start()) + 1)))
+                abbr_in_paren = token.search(match.group(0))
+                def_offset = match.start() + (abbr_in_paren.start() if abbr_in_paren else 0)
+                definitions.append((document_index, def_offset, Location(path, text.count("\n", 0, def_offset) + 1)))
         if not occurrences:
             continue
         if not definitions:

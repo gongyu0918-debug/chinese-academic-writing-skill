@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Read-only citation coverage and numeric-reference structure audit.
+"""Read-only citation coverage and reference structure audit.
 
 The scanner reports candidates. It never inserts, replaces, or rewrites a
 citation. Semantic support, source authority, and institutional requirements
@@ -17,36 +17,50 @@ from dataclasses import asdict, dataclass
 
 sys.dont_write_bytecode = True
 
-from prose_lint import InputReadError, read_text
-
-
-REFERENCE_HEADING = re.compile(
-    r"^\s*(?:#{1,6}\s*)?(?:(?:[一二三四五六七八九十]+|\d+)[、.．]\s*)?"
-    r"(?:(?:主要)?参考文献(?:\s*[（(][^）)\n]{0,20}[）)])?(?:列表)?|references|bibliography)"
-    r"\s*[:：]?\s*$",
-    re.IGNORECASE,
+from prose_lint import (
+    InputReadError,
+    POST_REFERENCE_HEADING,
+    REFERENCE_HEADING,
+    read_text,
 )
+
+
 NUMERIC_CITATION = re.compile(
     # Scan a numeric-shaped bracket once; validate its tokens separately.
     # Nested repetitions of optional separators can backtrack exponentially.
     r"\[(\d[\d\s,，;；–—-]*)\](?!\()"
 )
-NUMERIC_REFERENCE = re.compile(r"^\s*\[(\d+)\]\s*(.+?)\s*$")
-EN_SURNAME_PARTICLES = r"(?:(?:van|von|de|del|della|der|la|le|di|da|st\.?)\s+)*"
+NUMERIC_REFERENCE = re.compile(r"^\s*\[\s*(\d+)\s*\]\s*(.+?)\s*$")
+GOV_DOC_YEAR_BRACKET = re.compile(r"[\u4e00-\u9fff]\[\s*(?:19|20)\d{2}\s*\]\s*\d*\s*号")
+FENCE_LINE = re.compile(r"^ {0,3}(?P<fence>`{3,}|~{3,})(?P<info>[^\r\n]*)$")
+INLINE_CODE = re.compile(r"`+[^`\n]*`+")
+INLINE_MATH = re.compile(r"\$\$[^$\n]+\$\$|\$[^$\n]+\$|\\\([^\n]*?\\\)|\\\[[^\n]*?\\\]")
+LATEX_NON_PROSE_ENV = re.compile(
+    r"(?s)\\begin\{(?:verbatim|Verbatim|lstlisting|minted|comment|equation\*?|align\*?|gather\*?|math|displaymath)\}"
+    r".*?\\end\{(?:verbatim|Verbatim|lstlisting|minted|comment|equation\*?|align\*?|gather\*?|math|displaymath)\}"
+)
+
+EN_SURNAME_PARTICLES = r"(?:(?:[Vv]an|[Vv]on|[Dd]e|[Dd]el|[Dd]ella|[Dd]er|[Ll]a|[Ll]e|[Dd]i|[Dd]a|[Ss]t\.?)\s+)*"
 EN_AUTHOR = rf"{EN_SURNAME_PARTICLES}[A-Z][A-Za-z'’.-]*"
-CN_AUTHOR = r"[\u4e00-\u9fff]{2,16}(?:等)?"
+EN_ORG_AUTHOR = r"[A-Z][A-Za-z'’.-]*(?:\s+(?:of|for|and|the|on|in|[A-Z][A-Za-z'’.-]*)){1,5}"
+CN_AUTHOR = r"[\u4e00-\u9fff]{2,24}(?:[·•][\u4e00-\u9fff]{1,12})*(?:等)?"
 AUTHOR_TOKEN = (
+    rf"(?:{EN_AUTHOR}(?:\s*,\s*{EN_AUTHOR})*(?:\s*,?\s*(?:&|and)\s*{EN_AUTHOR}|\s*,?\s*et\s+al\.?)?"
+    rf"|{EN_ORG_AUTHOR}"
+    rf"|{CN_AUTHOR}(?:\s*[、与和]\s*{CN_AUTHOR})*)"
+)
+NARRATIVE_AUTHOR_TOKEN = (
     rf"(?:{EN_AUTHOR}(?:\s+(?:&|and)\s+{EN_AUTHOR}|\s+et\s+al\.?)?"
     rf"|{CN_AUTHOR}(?:\s*[、与和]\s*{CN_AUTHOR})*)"
 )
 YEAR_TOKEN = r"(?:19|20)\d{2}[a-z]?"
 YEAR_LIST = rf"{YEAR_TOKEN}(?:\s*[,，、]\s*{YEAR_TOKEN})*"
 PARENTHETICAL_AUTHOR_YEAR = re.compile(
-    rf"[（(]{AUTHOR_TOKEN}\s*[,，]\s*{YEAR_LIST}"
-    rf"(?:\s*[;；]\s*{AUTHOR_TOKEN}\s*[,，]\s*{YEAR_LIST})*[）)]"
+    rf"[（(]\s*{AUTHOR_TOKEN}\s*[,，]\s*{YEAR_LIST}"
+    rf"(?:\s*[;；]\s*{AUTHOR_TOKEN}\s*[,，]\s*{YEAR_LIST})*\s*[）)]"
 )
 NARRATIVE_AUTHOR_YEAR = re.compile(
-    rf"(?P<author>{AUTHOR_TOKEN})[（(](?P<years>{YEAR_LIST})[）)]"
+    rf"(?P<author>{NARRATIVE_AUTHOR_TOKEN})\s*[（(]\s*(?P<years>{YEAR_LIST})\s*[）)]"
 )
 GENERIC_NARRATIVE_AUTHORS = {
     "本研究",
@@ -68,13 +82,25 @@ GENERIC_NARRATIVE_AUTHOR = re.compile(
     r"^(?:(?:本|该|此)?(?:研究|项目|课题|调查|报告)(?:阶段|期间|期内)?|"
     r"(?:本|该|此)?(?:阶段|期间|期内|年度|年份|学期))$"
 )
-GENERIC_NARRATIVE_PERIOD_SUFFIXES = ("阶段", "期间", "期内", "年度", "年份", "学期")
+GENERIC_NARRATIVE_PERIOD_SUFFIXES = (
+    "阶段", "期间", "期内", "年度", "年份", "学期",
+    "规划", "纲要", "条例", "办法", "意见", "通知", "决定", "方案", "指南", "标准", "规范",
+    "法律", "法规", "宪章", "公约", "宣言", "白皮书", "蓝皮书", "年鉴", "公报", "普查",
+    "疫情", "冲击", "危机", "改革", "试点", "政策", "工程", "行动", "计划", "战争", "事件",
+)
 LATEX_CITATION = re.compile(r"\\cite\w*\{[^{}\n]+\}")
 DOI = re.compile(r"\b10\.\d{4,9}/[-._;()/:A-Z0-9]+", re.IGNORECASE)
-SENTENCE = re.compile(r"[^。！？!?；;\n]+[。！？!?；;]?", re.MULTILINE)
-OWN_STUDY = re.compile(r"^\s*(?:本研究|本文|本项目|笔者|我们)(?:的|在|通过|采用|发现|结果|认为|提出|分析|考察|讨论)")
+SENTENCE = re.compile(r"[^。！？!?；;]+[。！？!?；;]?", re.MULTILINE)
+OWN_STUDY = re.compile(
+    r"^\s*(?:(?:本研究|本文|本项目|本节|本章|笔者|我们)(?:的|在|通过|采用|发现|结果|认为|提出|分析|考察|讨论|设计|实现|构建|拟|计划|预计)?"
+    r"|(?:表|图)\s*\d+(?:[-.]\d+)?[^\n。！？；;]{0,16}(?:表明|显示|说明|可知|可见|呈现)"
+    r"|(?:基准|模型|实证|上述|前文)?(?:回归|估计|检验|实验|测试|仿真|调查|访谈|统计|计算|对比)(?:结果|分析|数据)(?:表明|显示|说明|可知|可见|发现))"
+)
+PROPOSAL_PLAN = re.compile(
+    r"(?:本研究|本文|本课题|项目|笔者|我们)?(?:拟(?:采用|开展|构建|设计|通过|选取|访谈|收集|分析)|计划(?:于|在|采用|开展|完成)|预计(?:完成|形成|产出))"
+)
 EXTERNAL_ATTRIBUTION = re.compile(
-    r"(?:已有|既有|相关|国内外)?(?:研究|文献|学者|报告|调查|标准|规范|政策|指南|统计)(?:表明|显示|指出|认为|发现|证实|规定|要求|提出|认为)|"
+    r"(?:已有|既有|相关|国内外)?(?:研究|文献|学者|报告|调查|标准|规范|政策|指南|统计)(?:表明|显示|指出|认为|发现|证实|规定|要求|提出)|"
     r"(?:根据|依据|按照)[^。！？!?；;]{0,24}(?:研究|报告|调查|标准|规范|政策|指南|统计)"
 )
 HIGH_RISK = re.compile(
@@ -85,6 +111,17 @@ HIGH_RISK = re.compile(
 GENERAL_CLAIM = re.compile(
     r"(?:表明|显示|说明|证实|发现|指出|认为|提出|通常|往往|普遍|主要|核心|关键|有助于|影响|"
     r"可分为|是指|定义为|包括|集中于|呈现|形成|构成)"
+)
+LOWERCASE_PARTICLE_LEAD = re.compile(
+    r"^(?:(?:van|von|de|del|della|der|la|le|di|da|st\.?)\s+)+[A-Z]"
+)
+BIB_TYPE_BRACKET = re.compile(r"[\[［][A-Z]{1,2}(?:/[A-Z]{2})?[\]］]")
+NON_AUTHOR_REF_SUFFIXES = (
+    "学报", "杂志", "期刊", "出版社", "大学", "学院", "社会科学版）", "自然科学版）", "哲学社会科学版）",
+    "Publishers", "Publisher", "Press", "University", "Journal", "Review", "Transactions", "Proceedings",
+)
+PLAUSIBLE_AUTHOR_START = re.compile(
+    r"^(?:[A-Z]|[\u4e00-\u9fff]|(?:(?:van|von|de|del|della|der|la|le|di|da|st\.?)\s+)+[A-Z])"
 )
 
 
@@ -98,11 +135,48 @@ class Finding:
     excerpt: str
 
 
+def _mask_preserving_newlines(text: str, pattern: re.Pattern[str]) -> str:
+    return pattern.sub(lambda m: re.sub(r"[^\n]", " ", m.group(0)), text)
+
+
+def mask_body_non_prose(text: str) -> str:
+    output: list[str] = []
+    marker = ""
+    minimum_length = 0
+    for line in text.splitlines(keepends=True):
+        match = FENCE_LINE.fullmatch(line.rstrip("\r\n"))
+        if marker:
+            output.append(re.sub(r"[^\r\n]", " ", line))
+            if (
+                match
+                and match["fence"][0] == marker
+                and len(match["fence"]) >= minimum_length
+                and not match["info"].strip(" \t")
+            ):
+                marker = ""
+            continue
+        if match and (match["fence"][0] == "~" or "`" not in match["info"]):
+            marker = match["fence"][0]
+            minimum_length = len(match["fence"])
+            output.append(re.sub(r"[^\r\n]", " ", line))
+        else:
+            output.append(line)
+    masked = "".join(output)
+    for pattern in (LATEX_NON_PROSE_ENV, INLINE_CODE, INLINE_MATH, GOV_DOC_YEAR_BRACKET):
+        masked = _mask_preserving_newlines(masked, pattern)
+    return masked
+
+
 def split_document(text: str) -> tuple[str, str, int | None]:
     lines = text.replace("\r\n", "\n").replace("\r", "\n").split("\n")
     for index, line in enumerate(lines):
         if REFERENCE_HEADING.match(line):
-            return "\n".join(lines[:index]), "\n".join(lines[index + 1 :]), index + 1
+            end_index = len(lines)
+            for post_idx in range(index + 1, len(lines)):
+                if POST_REFERENCE_HEADING.match(lines[post_idx]):
+                    end_index = post_idx
+                    break
+            return "\n".join(lines[:index]), "\n".join(lines[index + 1 : end_index]), index + 1
     return "\n".join(lines), "", None
 
 
@@ -150,17 +224,33 @@ def numeric_citations(text: str) -> list[int]:
 
 
 def audit_numeric_citations(text: str) -> tuple[list[int], list[Finding]]:
+    masked = mask_body_non_prose(text)
     values: list[int] = []
     findings: list[Finding] = []
     line_no = 1
     previous_end = 0
-    for match in NUMERIC_CITATION.finditer(text):
-        line_no += text.count("\n", previous_end, match.start())
-        parsed, unparsed = parse_numeric_group(match.group(1))
+    for match in NUMERIC_CITATION.finditer(masked):
+        line_no += masked.count("\n", previous_end, match.start())
+        inner = match.group(1).strip()
+        # Zero-based array indices ([0], Door[0]) and closed intervals ([0, 1]) are not 1-based references.
+        if re.match(r"^0(?:\D|$)", inner):
+            line_no += masked.count("\n", match.start(), match.end())
+            previous_end = match.end()
+            continue
+        parsed, unparsed = parse_numeric_group(inner)
         values.extend(parsed)
         if unparsed:
-            findings.append(Finding(line_no, "high", "citation-structure", "unparsed-numeric-citation", "编号引文未能完整解析：" + "；".join(unparsed), match.group(0)[:100]))
-        line_no += text.count("\n", match.start(), match.end())
+            findings.append(
+                Finding(
+                    line_no,
+                    "high",
+                    "citation-structure",
+                    "unparsed-numeric-citation",
+                    "编号引文未能完整解析：" + "；".join(unparsed),
+                    text[match.start() : match.end()][:100],
+                )
+            )
+        line_no += masked.count("\n", match.start(), match.end())
         previous_end = match.end()
     return values, findings
 
@@ -169,15 +259,21 @@ def narrative_author_year_matches(text: str) -> list[re.Match[str]]:
     return [
         match
         for match in NARRATIVE_AUTHOR_YEAR.finditer(text)
-        if not is_generic_narrative_author(match.group("author"))
+        if not is_generic_narrative_author(
+            strip_cn_narrative_prefix(
+                match.group("author"),
+                after_close_paren=(match.start() > 0 and text[match.start() - 1] in "）)"),
+            )
+        )
     ]
 
 
 def is_generic_narrative_author(author: str) -> bool:
+    cleaned = author.strip()
     return (
-        author in GENERIC_NARRATIVE_AUTHORS
-        or bool(GENERIC_NARRATIVE_AUTHOR.fullmatch(author))
-        or author.endswith(GENERIC_NARRATIVE_PERIOD_SUFFIXES)
+        cleaned in GENERIC_NARRATIVE_AUTHORS
+        or bool(GENERIC_NARRATIVE_AUTHOR.fullmatch(cleaned))
+        or cleaned.endswith(GENERIC_NARRATIVE_PERIOD_SUFFIXES)
     )
 
 
@@ -190,50 +286,81 @@ AUTHOR_YEAR_SINGLE = re.compile(
 )
 AUTHOR_YEAR_YEAR_CAPTURE = re.compile(rf"({YEAR_TOKEN})")
 REFERENCE_AUTHOR_THEN_PAREN_YEAR = re.compile(
-    r"^(?P<authors>(?:(?![.。]\s*[\u4e00-\u9fffA-Za-z]{2,})[^（(\n]){1,100}?)\s*"
+    r"^(?P<authors>(?:(?![.。]\s*(?:[\u4e00-\u9fff]{2,}|[A-Z][a-z]{2,}\s+[a-z]))[^（(\n]){1,160}?)\s*"
     rf"[（(]\s*(?P<year>{YEAR_TOKEN})\s*[）)]\s*[.。]?"
 )
 REFERENCE_AUTHOR_THEN_PLAIN_YEAR = re.compile(
-    r"^(?P<authors>(?:(?![.。]\s*[\u4e00-\u9fffA-Za-z]{2,})[^(\n]){1,100}?)"
+    r"^(?P<authors>(?:(?![.。]\s*(?:[\u4e00-\u9fff]{2,}|[A-Z][a-z]{2,}\s+[a-z]))[^(\n]){1,160}?)"
     rf"[,，.]\s*(?P<year>{YEAR_TOKEN})\s*[.,，:：]"
 )
 REFERENCE_POST_TITLE_YEAR = re.compile(
     rf"[.。]\s*(?P<year>{YEAR_TOKEN})\s*[.,，:：]"
 )
 REFERENCE_LEADING_AUTHORS = re.compile(
-    rf"^(?P<authors>{EN_AUTHOR}(?:\s*,\s*(?:[A-Z]\.(?:\s*[A-Z]\.)*|{EN_AUTHOR}))*(?:\s*(?:[,，]|&|and)\s*{EN_AUTHOR}(?:\s*,\s*[A-Z]\.(?:\s*[A-Z]\.)*)?)*(?:\s+et\s+al\.?)?"
-    rf"|[\u4e00-\u9fff]{{2,20}}(?:\s*[,，、与和]\s*[\u4e00-\u9fff]{{2,20}})*(?:\s*等)?)"
+    rf"^(?P<authors>{EN_AUTHOR}(?:\s*,\s*(?:[A-Z]\.(?:\s*[A-Z]\.)*|{EN_AUTHOR}))*(?:\s*(?:[,，]|&|and)\s*(?:[A-Z]\.\s*)*{EN_AUTHOR}(?:\s*,\s*[A-Z]\.(?:\s*[A-Z]\.)*)?)*(?:\s+et\s+al\.?)?"
+    rf"|{CN_AUTHOR}(?:\s*[,，、与和]\s*{CN_AUTHOR})*(?:\s*等)?)"
 )
 
 
+def _split_author_parts(cleaned: str) -> list[str]:
+    parts: list[str] = []
+    for chunk in re.split(r"\s+(?:&|and)\s+|[,，、]", cleaned):
+        token = chunk.strip()
+        if not token:
+            continue
+        m_pair = re.fullmatch(r"([\u4e00-\u9fff]{2,4})\s*[与和]\s*([\u4e00-\u9fff]{2,4}(?:等)?)", token)
+        if m_pair and not token.startswith("中华人民共"):
+            parts.extend([m_pair.group(1), m_pair.group(2)])
+        else:
+            parts.append(token)
+    return parts
+
+
 def normalize_author_key(raw: str) -> str:
-    cleaned = raw.strip()
-    cleaned = re.split(r"\s+(?:&|and)\s+|[,，、与和]", cleaned, maxsplit=1)[0].strip()
-    cleaned = re.sub(r"(?:等|et\s+al\.?)$", "", cleaned, flags=re.IGNORECASE).strip()
-    if re.search(r"[\u4e00-\u9fff]", cleaned):
-        return cleaned
-    return re.sub(r"\s+", " ", cleaned).lower()
+    cleaned = re.sub(r"\s+", " ", raw.strip()).rstrip(".。")
+    parts = _split_author_parts(cleaned)
+    first = (parts[0] if parts else cleaned).rstrip(".。")
+    first = re.sub(r"(?:等|et\s+al\.?)$", "", first, flags=re.IGNORECASE).strip().rstrip(".。")
+    if re.search(r"[\u4e00-\u9fff]", first):
+        return re.sub(r"\s+", "", first).replace("•", "·")
+    return re.sub(r"\s+", " ", first).lower()
 
 
 def normalize_author_signature(raw: str) -> tuple[str, ...]:
-    cleaned = re.sub(r"(?:等|et\s+al\.?)$", "", raw.strip(), flags=re.IGNORECASE).strip()
-    parts = re.split(r"\s+(?:&|and)\s+|[,，、与和]", cleaned)
+    cleaned = re.sub(r"\s+", " ", raw.strip()).rstrip(".。")
+    cleaned = re.sub(r"(?:等|et\s+al\.?)$", "", cleaned, flags=re.IGNORECASE).strip().rstrip(".。")
+    parts = _split_author_parts(cleaned)
     tokens: list[str] = []
     for part in parts:
-        token = part.strip()
+        token = part.strip().rstrip(".。")
         if not token:
             continue
-        if re.fullmatch(r"(?:[A-Z]\.\s*)+", token):
+        if re.fullmatch(r"(?:[A-Z]\.?)+", re.sub(r"\s+", "", token)):
             continue
         if re.search(r"[\u4e00-\u9fff]", token):
-            tokens.append(token)
+            tokens.append(re.sub(r"\s+", "", token).replace("•", "·"))
         else:
             tokens.append(re.sub(r"\s+", " ", token).lower())
     return tuple(tokens)
 
 
+def _is_plausible_reference_author(raw: str) -> bool:
+    stripped = raw.strip()
+    if not stripped or not PLAUSIBLE_AUTHOR_START.match(stripped):
+        return False
+    if BIB_TYPE_BRACKET.search(stripped) or "http://" in stripped.lower() or "https://" in stripped.lower() or "/" in stripped:
+        return False
+    if stripped.endswith(NON_AUTHOR_REF_SUFFIXES):
+        return False
+    if re.search(r"[\u4e00-\u9fff]", stripped):
+        key = normalize_author_key(stripped)
+        if len(key) < 2 or len(key) > 24 or is_generic_narrative_author(key):
+            return False
+    return True
+
+
 CN_NARRATIVE_PREFIX = re.compile(
-    r"^(?:此外|另外|同时|以及|还有|其中|而且|但是|然而|不过|并且|可见|表明|指出|认为|显示|"
+    r"^(?:此外|另外|同时|以及|还有|其中|而且|但是|然而|不过|并且|可见|表明|指出|认为|显示|证实|得到|得到了|"
     r"根据|依据|按照|参照|参考|基于|结合|正如|至于|关于|对于|针对|由|据|从|在|向|对|和|与|及)+"
 )
 
@@ -249,10 +376,11 @@ def strip_cn_narrative_prefix(author: str, *, after_close_paren: bool = False) -
 
 
 def extract_author_year_citations(text: str) -> list[tuple[int, str, str, str]]:
+    masked = mask_body_non_prose(text)
     citations: list[tuple[int, str, str, str]] = []
-    for match in PARENTHETICAL_AUTHOR_YEAR.finditer(text):
-        line_no = text.count("\n", 0, match.start()) + 1
-        inner = match.group(0)[1:-1]
+    for match in PARENTHETICAL_AUTHOR_YEAR.finditer(masked):
+        line_no = masked.count("\n", 0, match.start()) + 1
+        inner = re.sub(r"\s+", " ", match.group(0)[1:-1]).strip()
         for part in re.split(r"[;；]", inner):
             single = AUTHOR_YEAR_SINGLE.match(part)
             if not single:
@@ -262,15 +390,15 @@ def extract_author_year_citations(text: str) -> list[tuple[int, str, str, str]]:
                 continue
             for y_match in AUTHOR_YEAR_YEAR_CAPTURE.finditer(single.group("years")):
                 citations.append((line_no, author_key, y_match.group(1).lower(), part.strip()))
-    for match in narrative_author_year_matches(text):
-        line_no = text.count("\n", 0, match.start()) + 1
+    for match in narrative_author_year_matches(masked):
+        line_no = masked.count("\n", 0, match.start()) + 1
         raw_author = match.group("author")
-        after_close = match.start() > 0 and text[match.start() - 1] in "）)"
+        after_close = match.start() > 0 and masked[match.start() - 1] in "）)"
         author_key = normalize_author_key(strip_cn_narrative_prefix(raw_author, after_close_paren=after_close))
         if not author_key:
             continue
         for y_match in AUTHOR_YEAR_YEAR_CAPTURE.finditer(match.group("years")):
-            citations.append((line_no, author_key, y_match.group(1).lower(), match.group(0).strip()))
+            citations.append((line_no, author_key, y_match.group(1).lower(), re.sub(r"\s+", " ", match.group(0)).strip()))
     return citations
 
 
@@ -305,9 +433,50 @@ def author_year_reference_entries(
     findings: list[Finding] = []
     offset = heading_line or 0
     doi_candidates: list[tuple[str, int, str]] = []
-    for index, line in enumerate(text.splitlines(), start=offset + 1):
-        stripped = line.strip()
-        if not stripped or stripped.startswith("#") or NUMERIC_REFERENCE.match(stripped):
+    raw_lines = text.splitlines()
+    # Join multi-line APA/GB author lists where a line ends with ',' or '&' and the next line continues authors + (Year)
+    merged_lines: list[tuple[int, str]] = []
+    idx = 0
+    while idx < len(raw_lines):
+        line_no = offset + idx + 1
+        cur = raw_lines[idx].strip()
+        if (
+            cur
+            and not cur.startswith("#")
+            and not NUMERIC_REFERENCE.match(cur)
+            and PLAUSIBLE_AUTHOR_START.match(cur)
+            and not AUTHOR_YEAR_YEAR_CAPTURE.search(cur)
+            and cur.endswith((",", "，", "&", "and"))
+        ):
+            look = idx + 1
+            acc = cur
+            while look < min(len(raw_lines), idx + 5):
+                nxt = raw_lines[look].strip()
+                if not nxt or NUMERIC_REFERENCE.match(nxt) or nxt.startswith("#"):
+                    break
+                acc = acc + " " + nxt
+                look += 1
+                if AUTHOR_YEAR_YEAR_CAPTURE.search(nxt):
+                    break
+            merged_lines.append((line_no, acc))
+            idx = look
+            continue
+        merged_lines.append((line_no, cur))
+        idx += 1
+
+    in_numeric_continuation = False
+    for index, stripped in merged_lines:
+        if not stripped:
+            in_numeric_continuation = False
+            continue
+        if stripped.startswith("#"):
+            in_numeric_continuation = False
+            continue
+        if NUMERIC_REFERENCE.match(stripped):
+            in_numeric_continuation = not stripped.endswith((".", "。"))
+            continue
+        if in_numeric_continuation:
+            in_numeric_continuation = not stripped.endswith((".", "。"))
             continue
         author_raw = ""
         year = ""
@@ -325,7 +494,7 @@ def author_year_reference_entries(
             if lead and post_year:
                 author_raw = lead.group("authors")
                 year = post_year.group("year").lower()
-        if not author_raw or not year:
+        if not author_raw or not year or not _is_plausible_reference_author(author_raw):
             continue
         author_key = normalize_author_key(author_raw)
         if not author_key:
@@ -366,24 +535,36 @@ def strip_author_year_citations(text: str) -> str:
     stripped = PARENTHETICAL_AUTHOR_YEAR.sub("", text)
 
     def keep_author(match: re.Match[str]) -> str:
-        if not is_generic_narrative_author(match.group("author")):
-            return match.group("author")
+        raw_author = match.group("author")
+        after_close = match.start() > 0 and stripped[match.start() - 1] in "）)"
+        if not is_generic_narrative_author(strip_cn_narrative_prefix(raw_author, after_close_paren=after_close)):
+            return raw_author
         return match.group(0)
 
     return NARRATIVE_AUTHOR_YEAR.sub(keep_author, stripped)
 
 
 def has_citation_marker(text: str) -> bool:
-    return bool(NUMERIC_CITATION.search(text) or has_author_year_citation(text) or LATEX_CITATION.search(text))
+    masked = mask_body_non_prose(text)
+    if any(
+        not re.match(r"^0(?:\D|$)", m.group(1).strip())
+        for m in NUMERIC_CITATION.finditer(masked)
+    ):
+        return True
+    return bool(has_author_year_citation(masked) or LATEX_CITATION.search(masked))
 
 
 def citation_schemes(text: str) -> set[str]:
+    masked = mask_body_non_prose(text)
     schemes: set[str] = set()
-    if NUMERIC_CITATION.search(text):
+    if any(
+        not re.match(r"^0(?:\D|$)", m.group(1).strip())
+        for m in NUMERIC_CITATION.finditer(masked)
+    ):
         schemes.add("numeric")
-    if has_author_year_citation(text):
+    if has_author_year_citation(masked):
         schemes.add("author-year")
-    if LATEX_CITATION.search(text):
+    if LATEX_CITATION.search(masked):
         schemes.add("latex")
     return schemes
 
@@ -392,15 +573,42 @@ def reference_entries(text: str, heading_line: int | None) -> tuple[dict[int, tu
     entries: dict[int, tuple[int, str]] = {}
     findings: list[Finding] = []
     offset = heading_line or 0
+    current_id: int | None = None
     for index, line in enumerate(text.splitlines(), start=offset + 1):
+        stripped = line.strip()
+        if not stripped:
+            current_id = None
+            continue
         match = NUMERIC_REFERENCE.match(line)
-        if not match:
+        if match:
+            identifier = int(match.group(1))
+            if identifier in entries:
+                findings.append(
+                    Finding(
+                        index,
+                        "high",
+                        "reference-structure",
+                        "duplicate-reference-id",
+                        f"参考文献编号 [{identifier}] 重复",
+                        stripped[:100],
+                    )
+                )
+                current_id = None
+                continue
+            entries[identifier] = (index, match.group(2))
+            current_id = identifier if not stripped.endswith((".", "。")) else None
             continue
-        identifier = int(match.group(1))
-        if identifier in entries:
-            findings.append(Finding(index, "high", "reference-structure", "duplicate-reference-id", f"参考文献编号 [{identifier}] 重复", line.strip()[:100]))
-            continue
-        entries[identifier] = (index, match.group(2))
+        if current_id is not None:
+            if not _is_plausible_reference_author(stripped) or not (
+                REFERENCE_AUTHOR_THEN_PAREN_YEAR.match(stripped)
+                or REFERENCE_AUTHOR_THEN_PLAIN_YEAR.match(stripped)
+            ):
+                prev_line, prev_content = entries[current_id]
+                entries[current_id] = (prev_line, prev_content + " " + stripped)
+                if stripped.endswith((".", "。")):
+                    current_id = None
+            else:
+                current_id = None
 
     doi_rows: dict[str, list[tuple[int, int]]] = {}
     for identifier, (line_no, content) in entries.items():
@@ -410,37 +618,106 @@ def reference_entries(text: str, heading_line: int | None) -> tuple[dict[int, tu
     for doi, rows in doi_rows.items():
         if len(rows) > 1:
             identifiers = ", ".join(f"[{identifier}]" for identifier, _ in rows)
-            findings.append(Finding(rows[0][1], "high", "reference-structure", "duplicate-doi", f"DOI {doi} 出现在 {identifiers}", doi))
+            findings.append(
+                Finding(
+                    rows[0][1],
+                    "high",
+                    "reference-structure",
+                    "duplicate-doi",
+                    f"DOI {doi} 出现在 {identifiers}",
+                    doi,
+                )
+            )
     return entries, findings
 
 
+BLOCK_BOUNDARY = re.compile(
+    r"^\s*(?:#{1,6}\s+|\||[-*+•]\s+|\d+[.)、]\s+|\d+(?:\.\d+){1,3}\s+\S"
+    r"|第[一二三四五六七八九十百\d]+[章节部分]\s*|[一二三四五六七八九十]+、|[（(][一二三四五六七八九十\d]+[)）])"
+)
+
+
 def sentence_rows(body: str) -> list[tuple[int, str]]:
+    masked = mask_body_non_prose(body)
     rows: list[tuple[int, str]] = []
-    for line_no, line in enumerate(body.splitlines(), start=1):
-        stripped = line.strip()
-        if not stripped or stripped.startswith("#") or stripped.startswith("|"):
-            continue
-        boundaries = list(line)
+    raw_lines = body.splitlines()
+    masked_lines = masked.splitlines()
+
+    block_raw: list[str] = []
+    block_line_nos: list[int] = []
+
+    def flush_block() -> None:
+        if not block_raw:
+            return
+        joined_raw = "\n".join(block_raw)
+        joined_masked = mask_body_non_prose(joined_raw)
+        boundaries = list(joined_masked)
         for pattern in (NUMERIC_CITATION, PARENTHETICAL_AUTHOR_YEAR, LATEX_CITATION):
-            for citation in pattern.finditer(line):
+            for citation in pattern.finditer(joined_masked):
                 boundaries[citation.start() : citation.end()] = "x" * len(citation.group(0))
         for match in SENTENCE.finditer("".join(boundaries)):
-            sentence = line[match.start() : match.end()].strip()
-            if len(re.sub(r"\s+", "", sentence)) >= 8:
-                rows.append((line_no, sentence))
+            raw_sentence = joined_raw[match.start() : match.end()].strip()
+            if len(re.sub(r"\s+", "", raw_sentence)) >= 8:
+                newline_offset = joined_raw.count("\n", 0, match.start())
+                line_no = block_line_nos[min(newline_offset, len(block_line_nos) - 1)]
+                rows.append((line_no, re.sub(r"\s*\n\s*", " ", raw_sentence)))
+        block_raw.clear()
+        block_line_nos.clear()
+
+    for line_no, (raw_line, m_line) in enumerate(zip(raw_lines, masked_lines), start=1):
+        stripped = m_line.strip()
+        raw_stripped = raw_line.strip()
+        if not stripped or raw_stripped.startswith("#") or raw_stripped.startswith("|"):
+            flush_block()
+            continue
+        if BLOCK_BOUNDARY.match(raw_stripped):
+            flush_block()
+        block_raw.append(raw_line)
+        block_line_nos.append(line_no)
+        if stripped.endswith(("。", "！", "？", "!", "?", "；", ";")):
+            flush_block()
+    flush_block()
     return rows
 
 
 def is_claim_candidate(sentence: str, mode: str) -> bool:
-    visible = NUMERIC_CITATION.sub("", LATEX_CITATION.sub("", sentence))
+    visible = NUMERIC_CITATION.sub("", LATEX_CITATION.sub("", mask_body_non_prose(sentence)))
     visible = strip_author_year_citations(visible).strip()
     if OWN_STUDY.match(visible) and not EXTERNAL_ATTRIBUTION.search(visible):
+        return False
+    if mode == "proposal" and PROPOSAL_PLAN.search(visible) and not EXTERNAL_ATTRIBUTION.search(visible):
         return False
     if EXTERNAL_ATTRIBUTION.search(visible) or HIGH_RISK.search(visible):
         return True
     if mode == "literature-review" and GENERAL_CLAIM.search(visible):
         return True
     return bool(has_citation_marker(sentence) and GENERAL_CLAIM.search(visible))
+
+
+def _resolve_chinese_ay_key(
+    author_key: str,
+    year: str,
+    ay_entries: dict[tuple[str, str], list[tuple[int, str]]],
+) -> tuple[str, str]:
+    direct = (author_key, year)
+    if direct in ay_entries or not re.search(r"[\u4e00-\u9fff]", author_key):
+        return direct
+    # 1. Narrative prefix remainder: body had extra prefix before the bibliography author name
+    suffix_matches = [
+        ek for ek in ay_entries
+        if ek[1] == year and author_key.endswith(ek[0]) and len(ek[0]) >= 2
+    ]
+    if len(suffix_matches) == 1:
+        return suffix_matches[0]
+    # 2. Translated full name in bibliography (e.g. 米歇尔·福柯) cited by surname in body (e.g. 福柯)
+    if len(author_key) >= 2:
+        translated_matches = [
+            ek for ek in ay_entries
+            if ek[1] == year and "·" in ek[0] and ek[0].split("·")[-1] == author_key
+        ]
+        if len(translated_matches) == 1:
+            return translated_matches[0]
+    return direct
 
 
 def analyze(text: str, *, mode: str = "general", minimum_marker_coverage: float | None = None) -> dict:
@@ -463,17 +740,12 @@ def analyze(text: str, *, mode: str = "general", minimum_marker_coverage: float 
         ay_entries, ay_findings, ay_doi_candidates = author_year_reference_entries(references, heading_line)
         findings.extend(ay_findings)
         ay_citations = extract_author_year_citations(body)
+        # Only enforce author-year bidirectional mapping when the bibliography actually lists author-year entries,
+        # or when there are no numeric bibliography entries at all (pure author-year draft).
         if ay_entries or (not entries and ay_citations):
             cited_keys: dict[tuple[str, str], tuple[int, str]] = {}
             for line_no, author_key, year, raw_display in ay_citations:
-                resolved_key = (author_key, year)
-                if resolved_key not in ay_entries and re.search(r"[\u4e00-\u9fff]", author_key):
-                    suffix_matches = [
-                        ek for ek in ay_entries
-                        if ek[1] == year and author_key.endswith(ek[0]) and len(ek[0]) >= 2
-                    ]
-                    if len(suffix_matches) == 1:
-                        resolved_key = suffix_matches[0]
+                resolved_key = _resolve_chinese_ay_key(author_key, year, ay_entries)
                 cited_keys.setdefault(resolved_key, (line_no, raw_display))
             for key, (line_no, raw_display) in cited_keys.items():
                 if key not in ay_entries:
@@ -504,7 +776,6 @@ def analyze(text: str, *, mode: str = "general", minimum_marker_coverage: float 
     if ay_doi_candidates:
         numeric_dois = [(f"[{identifier}]", line_no, content) for identifier, (line_no, content) in entries.items()]
         findings.extend(_check_duplicate_dois([*numeric_dois, *ay_doi_candidates]))
-        # Deduplicate duplicate-doi findings if numeric reference_entries already emitted the exact same DOI line
         dedup_findings: list[Finding] = []
         seen_finding_keys: set[tuple[int, str, str]] = set()
         for item in findings:

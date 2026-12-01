@@ -1,12 +1,12 @@
 # 中文论文写作 Skill
 
-[![Version](https://img.shields.io/badge/version-0.2.1-blue)](https://github.com/gongyu0918-debug/chinese-academic-writing-skill/releases/tag/v0.2.1)
+[![Version](https://img.shields.io/badge/version-0.2.2-blue)](https://github.com/gongyu0918-debug/chinese-academic-writing-skill/releases/tag/v0.2.2)
 [![SkillHub](https://img.shields.io/badge/SkillHub-chinese--academic--writing--assistant-e8590c)](https://skillhub.cn/skills/chinese-academic-writing-assistant)
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
 中文论文写作 Skill 用于协助完成中文本科论文、硕士学位论文、课程论文、开题报告和独立文献综述。它根据作者已经提供或明确授权核验的材料工作，可以构造提纲、逐段起草、修改底稿或只审不改，并在长稿和多轮续写中辅助维护和检查事实、术语、引用与研究状态的一致性。
 
-版本 0.2.1 聚焦真实中文论文写作的顺畅度与实用性：日常单段起草、润色、摘要译写、局部格式/引文核对和小范围导师批注修稿响应更直接轻快，行文更自然连贯，减少不必要的生硬限制与重复兜底；同时完整提供覆盖引言、综述、方法、结果、讨论与结论的章节写作指引与四大学科论证重点、按主题张力组织的独立文献综述写法、导师/审稿意见对照表、开题四类研究状态（含“正在开展”）与二手转引规范，以及支持长文表达检查、著者—出版年制（如 GB/T 7714 与 APA）核对和长稿术语一致性核查的本地辅助工具。
+版本 0.2.2 进一步贴合国内高校与期刊的真实写作场景，覆盖更多学科与论文类型：新增工科系统设计/算法实现型与专硕（MPA/MBA）案例诊断型学位论文写作指引，补齐研究假说提出与回应闭环、题名与关键词选词、三线表/公式/附录分流及导师模糊批注落地建议；支持博士论文局部章节润色、审稿与格式核对，以及致谢与 AI 使用声明的文字润色；完善 GB/T 7714-2025 文献类型标识、欧美作者著录、二手转引文后著录与人文页下注规范，并自动区分高校模板中的填表说明与旧标准残留；同时优化单小节润色与审稿响应效率，并大幅提升本地引文、表达与长稿一致性辅助核对在真实论文中的准确度。
 
 这个 Skill 不替作者补造研究。材料不足时，它会收缩交付范围，先给出可成立的结构、研究问题或材料清单，不把常识、惯例和推测写成已经取得的证据。
 
@@ -57,11 +57,11 @@
 
 ## 安装与调用
 
-当前版本：`chinese-academic-writing-assistant@0.2.1`
+当前版本：`chinese-academic-writing-assistant@0.2.2`
 
 发布渠道：[GitHub Releases](https://github.com/gongyu0918-debug/chinese-academic-writing-skill/releases) · [skillhub.cn](https://skillhub.cn/skills/chinese-academic-writing-assistant) · [ClawHub](https://clawhub.ai/gongyu0918-debug/chinese-academic-writing-assistant)。GitHub 与 skillhub.cn 使用 MIT；ClawHub 按平台规则采用 MIT-0。
 
-* 0.2.1 已发布至 GitHub，并已向 SkillHub.cn 与 ClawHub 提交（各平台实时状态见[发布记录](tests/evidence/v0.2.1-release-gate/README.md)）。
+* 0.2.2 已发布至 GitHub，并同步至 SkillHub.cn、ClawHub 与 WorkBuddy（各平台实时状态见[发布记录](tests/evidence/v0.2.2-release-gate/README.md)）。
 
 通用 Agent Skills 安装器：
 

@@ -356,6 +356,63 @@ class ProseLintTests(unittest.TestCase):
         self.assertEqual(2, result.returncode)
         self.assertIn("文件不存在", result.stderr)
 
+    def test_unclosed_book_title_does_not_swallow_following_residues_and_reports_unbalanced(self) -> None:
+        text = (
+            "第一章 绪论\n"
+            "《民法典第1010条规定了相关责任。\n"
+            "作为一个AI，我的思考过程如下：这充分说明了重要意义。\n"
+            "此外，不是技术叠加而是制度协同。\n"
+            "本研究参考了《刑法》的相关规定。\n"
+        )
+        findings = LINT.scan("unclosed-book.md", text, include_format=True, delivery_mode="body-only")
+        ids = pattern_ids(findings)
+        self.assertIn("model-identity", ids)
+        self.assertIn("thought-process", ids)
+        self.assertIn("not-but", ids)
+        self.assertIn("unbalanced-pair", ids)
+
+    def test_real_paper_apostrophes_headings_symbolic_citations_and_compounds(self) -> None:
+        text = (
+            "同时代与同时期的文献表明同时性特征明显[BrownBook]。\n"
+            "方差分析结果显著(Welch’s F(2, 64.0) = 11.92, Cohen’s d = 0.78)。\n"
+            "# 第五章 参 考 文 献\n"
+            "[1] 张三. 此外此外此外的研究[J]. 2024.\n"
+        )
+        findings = LINT.scan("real-paper.md", text, include_format=True, delivery_mode="body-only")
+        ids = pattern_ids(findings)
+        self.assertNotIn("unbalanced-pair", ids)
+        self.assertFalse(any(item.match == "同时" for item in findings))
+        self.assertFalse(any(item.match == "此外" for item in findings))
+
+    def test_cs_ai_domain_terms_and_suggestion_section_avoid_false_residue(self) -> None:
+        body = (
+            "表2列出动态路由结果与配置加载过程，图3对比Generator与Verifier模型输出。\n"
+            "表4展示测试用例输出与提示词内容设计；实验组阅读的该文稿系由 AI 生成。\n"
+            "由于视觉缺陷，盲人无法通过观察转弯的具体情况来判断转弯准确性。\n\n"
+            "## 补充与修改建议\n"
+            "可结合修改版与脱敏版材料进一步核实，不新增原文外事实。\n"
+        )
+        findings = LINT.scan("cs-paper.md", body, delivery_mode="body-with-suggestions")
+        self.assertEqual([], findings)
+
+    def test_docx_reader_skips_alternate_content_fallback_duplicates(self) -> None:
+        repeated_box = "系统总体架构包含表现层、业务逻辑层与数据访问层三个核心模块，实现高内聚低耦合。" * 3
+        document = (
+            '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+            '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" '
+            'xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006">'
+            "<w:body><w:p><mc:AlternateContent>"
+            f"<mc:Choice><w:txbxContent><w:p><w:r><w:t>{repeated_box}</w:t></w:r></w:p></w:txbxContent></mc:Choice>"
+            f"<mc:Fallback><w:txbxContent><w:p><w:r><w:t>{repeated_box}</w:t></w:r></w:p></w:txbxContent></mc:Fallback>"
+            "</mc:AlternateContent></w:p></w:body></w:document>"
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "diagram.docx"
+            with zipfile.ZipFile(path, "w") as archive:
+                archive.writestr("word/document.xml", document)
+            extracted = LINT.read_docx(path)
+        self.assertEqual(1, extracted.count(repeated_box))
+
 
 if __name__ == "__main__":
     unittest.main()
