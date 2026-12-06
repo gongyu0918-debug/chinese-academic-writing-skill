@@ -45,7 +45,9 @@ class InputReadError(Exception):
 
 Pattern = tuple[str, str, str, str, str]
 
-SEMANTIC_PATTERNS: tuple[Pattern, ...] = (
+PAIRED_SKELETON_MIN_COUNT = 3
+
+PAIRED_SKELETONS: tuple[Pattern, ...] = (
     (
         "low",
         "semantic-review",
@@ -95,6 +97,16 @@ SEMANTIC_PATTERNS: tuple[Pattern, ...] = (
         r"一方面[^。！？；;\n]{0,120}另一方面",
         "核对是否为真实的两个分析面向，而非机械制造平衡。",
     ),
+)
+
+SEMANTIC_PATTERNS: tuple[Pattern, ...] = (
+    (
+        "low",
+        "semantic-review",
+        "macro-opener",
+        r"随着(?:经济社会|科技|数字经济|人工智能|互联网|社会)?(?:的)?(?:不断|快速|深入|蓬勃)发展",
+        "删去空泛宏观时代起手帽，直接切入本文研究问题、对象与切入点。",
+    ),
     (
         "medium",
         "evidence-review",
@@ -116,6 +128,13 @@ SEMANTIC_PATTERNS: tuple[Pattern, ...] = (
         r"(?:这|这一(?:发现|结果|现象))[^。！？\n]{0,24}(?:充分)?(?:说明|表明)[^。！？\n]{0,36}(?:重要意义|重要价值|深远影响)",
         "核对结论强度和实际作用对象，避免从有限材料直接拔高意义。",
     ),
+    (
+        "low",
+        "claim-strength-review",
+        "elevated-cliche-tail",
+        r"谱写[^。！？\n]{0,18}新篇章|注入(?:了)?(?:强劲|强大|澎湃|源源不断的)?(?:动力|动能|活力)|(?:充分|生动|深刻)?(?:彰显了|折射出|凸显了)[^。！？\n]{0,24}(?:决心|价值|魅力|底色|精神|格局)",
+        "删去空壳拔高尾句，论断到位即停或落回具体实证含义。",
+    ),
 )
 
 DELIVERY_PATTERNS: tuple[Pattern, ...] = (
@@ -132,6 +151,20 @@ DELIVERY_PATTERNS: tuple[Pattern, ...] = (
         "thought-process",
         r"我的(?:思路|推理|分析)|(?:思考|推理)过程(?:如下|是|：|:)|内部推理|接下来我会|我将根据(?:用户|你的)要求",
         "删除思考过程和起草动作说明，只保留学术文本。",
+    ),
+    (
+        "high",
+        "production-residue",
+        "english-thought-fragment",
+        r"^\s*(?:analysis\s*[:：]|reasoning\s*[:：]|we need(?: to)?\b|i need(?: to)?\b|i will\s+(?:draft|write|revise|produce|prepare|review|analy[sz]e|edit|summari[sz]e)\b|let['’]?s\b|the user (?:asked|asks|wants|requested)\b|given the (?:user|prompt|materials?|context)\b)[^\n]{0,160}",
+        "删除混入正文的英文推理或元指令碎片。",
+    ),
+    (
+        "medium",
+        "production-residue",
+        "material-reading-narration",
+        r"(?:从|根据|按)(?:现有|已有|已给|所给|目前|当前|用户(?:已)?提供的)(?:资料|材料|信息|内容|数据|素材)(?:来)?看[，,：:]?|受(?:当前|现有|已有|本轮|本次)?(?:资料|材料|信息|数据|素材)(?:范围|口径)?(?:所限|限制)|(?:本次|本轮)(?:数据|统计|材料)?(?:仅|只)(?:反映|说明|体现)(?:当期|当前|部分|现有|单一)[^，,；;。！？\n]{1,20}",
+        "删除“看材料写稿”式旁白，或改写为写明具体数据源与样本时段的学术口径交代。",
     ),
     (
         "high",
@@ -251,6 +284,20 @@ FORMAT_PATTERNS: tuple[Pattern, ...] = (
         r"[\U0001F300-\U0001FAFF]",
         "论文正文通常不使用 Emoji；研究对象原文或编码材料除外。",
     ),
+    (
+        "medium",
+        "format",
+        "jiezhi-redundancy",
+        r"截至到",
+        "“截至”已含“到”义，通常写作“截至+时间点”或“截止到+时间点”。",
+    ),
+    (
+        "low",
+        "format",
+        "missing-subject-through-make",
+        r"(?:^|[。！？；\n]\s*)(?:通过|经过|由于)[^，,。！？；\n]{4,40}[，,]\s*(?:使|使得|让|令)",
+        "核对“通过/由于……，使/让……”句式是否缺主语，必要时删去两者之一。",
+    ),
 )
 
 # Thresholds locate concentrated language only.  They are not quotas or errors.
@@ -274,6 +321,11 @@ FREQUENCY_TERMS: dict[str, tuple[int, str]] = {
     "框架": (7, "academic-term"),
     "范式": (5, "academic-term"),
     "系统性": (5, "abstract-term"),
+    "抓手": (2, "jargon"),
+    "颗粒度": (2, "jargon"),
+    "倒逼": (2, "jargon"),
+    "多措并举": (2, "jargon"),
+    "靶向发力": (2, "jargon"),
 }
 
 # Approximate per-1,000-character density ceilings for longer chapters so normal
@@ -298,6 +350,11 @@ FREQUENCY_DENSITY_PER_1K: dict[str, float] = {
     "框架": 3.5,
     "范式": 2.5,
     "系统性": 2.5,
+    "抓手": 1.0,
+    "颗粒度": 1.0,
+    "倒逼": 1.0,
+    "多措并举": 1.0,
+    "靶向发力": 1.0,
 }
 
 DELIVERY_MODES = ("generic", "body-only", "body-with-suggestions", "review-only")
@@ -634,6 +691,40 @@ def add_pattern_findings(
                         advice=advice,
                     )
                 )
+
+
+def paired_skeleton_findings(
+    path_label: str,
+    lines: list[str],
+    visible: list[str],
+    line_limit: int,
+) -> list[Finding]:
+    """Flag repeated contrast/parallel skeletons only when clustered in visible text."""
+    findings: list[Finding] = []
+    for severity, category, pattern_id, regex_text, advice in PAIRED_SKELETONS:
+        compiled = re.compile(regex_text, re.IGNORECASE)
+        hits: list[tuple[int, int, int]] = []
+        for line_index, candidate in enumerate(visible[:line_limit]):
+            for match in compiled.finditer(candidate):
+                hits.append((line_index, match.start(), match.end()))
+        if len(hits) < PAIRED_SKELETON_MIN_COUNT:
+            continue
+        first_line, start, end = hits[0]
+        findings.append(
+            Finding(
+                path=path_label,
+                line=first_line + 1,
+                column=start + 1,
+                severity=severity,
+                category=category,
+                pattern_id=pattern_id,
+                match=lines[first_line][start:end],
+                count=len(hits),
+                excerpt=excerpt(lines[first_line], start, end),
+                advice=f"全文可见区成簇出现 {len(hits)} 次；{advice}",
+            )
+        )
+    return findings
 
 
 def frequency_findings(
@@ -982,6 +1073,7 @@ def scan(
 
     if delivery_mode != "review-only":
         add_pattern_findings(findings, path_label, lines, visible, SEMANTIC_PATTERNS, line_limit)
+        findings.extend(paired_skeleton_findings(path_label, lines, visible, line_limit))
         findings.extend(frequency_findings(path_label, lines, visible, line_limit))
     if delivery_mode in ("body-only", "body-with-suggestions"):
         add_pattern_findings(findings, path_label, lines, visible, FINAL_BODY_PATTERNS, line_limit)

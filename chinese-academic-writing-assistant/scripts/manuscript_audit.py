@@ -356,7 +356,7 @@ def analyze(
                     "medium",
                     "terminology",
                     "term-variant-group",
-                    f"同组术语同时出现：{summary}；请结合状态包确认规范形式 {canonical!r} 及允许变体",
+                    f"同组术语同时出现：{summary}；请结合记录文件确认规范形式 {canonical!r} 及允许变体",
                     " | ".join(group),
                 )
             )
