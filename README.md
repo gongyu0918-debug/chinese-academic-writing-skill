@@ -51,10 +51,6 @@
 
 ## 获取与安装
 
-- **CLI 一键安装**：
-  ```bash
-  npx skills add https://github.com/gongyu0918-debug/chinese-academic-writing-skill --skill chinese-academic-writing-assistant
-  ```
 - **GitHub 手动安装**：前往 [v0.2.3 发布页](https://github.com/gongyu0918-debug/chinese-academic-writing-skill/releases/tag/v0.2.3) 下载，将 `chinese-academic-writing-assistant` 文件夹放入所用 AI 客户端的 Skill 目录（如 `~/.agents/skills/`、`~/.claude/skills/`、`~/.codex/skills/` 等），在对话中通过 `$chinese-academic-writing-assistant` 或直接描述论文需求即可使用。
 - **各平台商店**：已在 [SkillHub](https://skillhub.cn/skills/user_f3d82da7/chinese-academic-writing-assistant) 与 [ClawHub](https://clawhub.ai/gongyu0918-debug/chinese-academic-writing-assistant) 同步 `v0.2.3`（ClawHub 按平台协议约定采用 MIT-0），[WorkBuddy 分享页](https://www.workbuddy.cn/share/asset?extra_from=&resource_type=link&shareCode=cs261205KG3szjX3hTJUbUqjsrBnZ2&share_way=link&sig=EfDq68qvE9riaREQ) 暂留 `v0.2.2`。
 
