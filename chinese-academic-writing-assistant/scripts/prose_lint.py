@@ -45,7 +45,15 @@ class InputReadError(Exception):
 
 Pattern = tuple[str, str, str, str, str]
 
-PAIRED_SKELETON_MIN_COUNT = 3
+PAIRED_SKELETON_THRESHOLDS: dict[str, tuple[int, float]] = {
+    "not-but": (2, 0.3),
+    "not-rather-but": (3, 0.8),
+    "rather-than": (3, 0.5),
+    "not-only": (3, 0.8),
+    "not-only-also": (2, 0.3),
+    "both-and": (3, 0.8),
+    "two-sides": (2, 0.3),
+}
 
 PAIRED_SKELETONS: tuple[Pattern, ...] = (
     (
@@ -108,18 +116,18 @@ SEMANTIC_PATTERNS: tuple[Pattern, ...] = (
         "删去空泛宏观时代起手帽，直接切入本文研究问题、对象与切入点。",
     ),
     (
-        "medium",
-        "evidence-review",
-        "vague-attribution",
-        r"(?:有研究|相关研究|已有研究|学界普遍|有学者)(?:表明|显示|指出|认为)",
-        "核对相邻引用与来源层级；无可回查来源时不要保留模糊背书。",
-    ),
-    (
         "low",
         "claim-strength-review",
         "obviousness-claim",
         r"(?:毋庸置疑|不言而喻|显而易见)",
         "核对该强判断是否由证据支持，不能用提示语替代论证。",
+    ),
+    (
+        "low",
+        "semantic-review",
+        "ai-cliche-filler",
+        r"不难发现|毋庸讳言|总而言之|整体而言|从某种意义上(?:来)?说|尤为重要的是|双刃剑",
+        "真实论文极少使用此类提示套话或抽象比喻；改用直接陈述或具体机制对比。",
     ),
     (
         "low",
@@ -135,6 +143,15 @@ SEMANTIC_PATTERNS: tuple[Pattern, ...] = (
         r"谱写[^。！？\n]{0,18}新篇章|注入(?:了)?(?:强劲|强大|澎湃|源源不断的)?(?:动力|动能|活力)|(?:充分|生动|深刻)?(?:彰显了|折射出|凸显了)[^。！？\n]{0,24}(?:决心|价值|魅力|底色|精神|格局)",
         "删去空壳拔高尾句，论断到位即停或落回具体实证含义。",
     ),
+)
+
+VAGUE_ATTRIBUTION_RE = re.compile(
+    r"(?:既有研究|已有研究|相关研究|有研究|学界普遍|有学者)(?:表明|显示|指出|认为)"
+)
+SENTENCE_CITATION_RE = re.compile(
+    r"\[(?:\d+(?:\s*[-–—,，]\s*\d+)*)\]"
+    r"|\\cite[a-z*]*\{"
+    r"|[（(][^）()\n]{1,48}(?:19|20)\d{2}[a-z]?[）)]"
 )
 
 DELIVERY_PATTERNS: tuple[Pattern, ...] = (
@@ -184,7 +201,7 @@ DELIVERY_PATTERNS: tuple[Pattern, ...] = (
         "medium",
         "production-residue",
         "version-label-candidate",
-        r"脱敏版|修改版|修订版",
+        r"(?<!第[一二三四五六七八九十\d]版)(?<!量表)(?<!手册)(?<!中文版)(?:脱敏版|修改版|修订版)",
         "该词可能是研究材料的正式版本名，也可能是制作标签；结合对象和用户要求判断。",
     ),
     (
@@ -300,61 +317,80 @@ FORMAT_PATTERNS: tuple[Pattern, ...] = (
     ),
 )
 
-# Thresholds locate concentrated language only.  They are not quotas or errors.
+# Empirical word thresholds calibrated on 173k chars of real Chinese core journal papers.
+# Natural connectors ("因此/进一步/协同/本研究") keep real-paper headroom; AI-heavy
+# fillers ("此外/与此同时/不仅如此/由此可见/本质上/换言之/总体而言/抓手/痛点") use tight ceilings.
 FREQUENCY_TERMS: dict[str, tuple[int, str]] = {
     "此外": (3, "discourse-marker"),
     "同时": (4, "discourse-marker"),
-    "因此": (3, "discourse-marker"),
+    "与此同时": (2, "discourse-marker"),
+    "不仅如此": (2, "discourse-marker"),
+    "因此": (4, "discourse-marker"),
     "进一步": (3, "discourse-marker"),
     "综上所述": (2, "discourse-marker"),
+    "由此可见": (2, "discourse-marker"),
+    "换言之": (2, "discourse-marker"),
     "需要指出的是": (2, "metadiscourse"),
     "值得注意的是": (2, "metadiscourse"),
+    "总体而言": (2, "metadiscourse"),
+    "本质上": (2, "metadiscourse"),
+    "某种程度上": (2, "hedge-cliche"),
     "本文将": (3, "metadiscourse"),
     "本研究": (6, "metadiscourse"),
     "不应": (3, "negation"),
     "不宜": (3, "negation"),
     "不能": (4, "negation"),
     "并非": (3, "negation"),
-    "赋能": (2, "abstract-term"),
+    "赋能": (3, "abstract-term"),
     "协同": (5, "abstract-term"),
-    "路径": (7, "academic-term"),
-    "框架": (7, "academic-term"),
+    "路径": (6, "academic-term"),
+    "框架": (5, "academic-term"),
     "范式": (5, "academic-term"),
-    "系统性": (5, "abstract-term"),
+    "系统性": (4, "abstract-term"),
     "抓手": (2, "jargon"),
+    "痛点": (2, "jargon"),
+    "堵点": (2, "jargon"),
     "颗粒度": (2, "jargon"),
     "倒逼": (2, "jargon"),
     "多措并举": (2, "jargon"),
     "靶向发力": (2, "jargon"),
 }
 
-# Approximate per-1,000-character density ceilings for longer chapters so normal
-# academic connectors/terms do not trigger noisy false positives.
+# Approximate per-1,000-character density ceilings calibrated to real published papers.
 FREQUENCY_DENSITY_PER_1K: dict[str, float] = {
-    "此外": 2.0,
-    "同时": 2.5,
-    "因此": 2.0,
-    "进一步": 2.0,
-    "综上所述": 1.0,
-    "需要指出的是": 1.0,
-    "值得注意的是": 1.0,
+    "此外": 0.9,
+    "同时": 1.5,
+    "与此同时": 0.5,
+    "不仅如此": 0.3,
+    "因此": 2.2,
+    "进一步": 1.8,
+    "综上所述": 0.4,
+    "由此可见": 0.4,
+    "换言之": 0.4,
+    "需要指出的是": 0.4,
+    "值得注意的是": 0.6,
+    "总体而言": 0.4,
+    "本质上": 0.4,
+    "某种程度上": 0.3,
     "本文将": 1.5,
     "本研究": 3.0,
     "不应": 2.0,
     "不宜": 2.0,
     "不能": 2.5,
     "并非": 2.0,
-    "赋能": 1.0,
-    "协同": 2.5,
-    "路径": 3.5,
-    "框架": 3.5,
+    "赋能": 1.2,
+    "协同": 2.2,
+    "路径": 2.3,
+    "框架": 1.5,
     "范式": 2.5,
-    "系统性": 2.5,
-    "抓手": 1.0,
-    "颗粒度": 1.0,
-    "倒逼": 1.0,
-    "多措并举": 1.0,
-    "靶向发力": 1.0,
+    "系统性": 1.1,
+    "抓手": 0.5,
+    "痛点": 0.5,
+    "堵点": 0.5,
+    "颗粒度": 0.5,
+    "倒逼": 0.5,
+    "多措并举": 0.5,
+    "靶向发力": 0.5,
 }
 
 DELIVERY_MODES = ("generic", "body-only", "body-with-suggestions", "review-only")
@@ -693,21 +729,66 @@ def add_pattern_findings(
                 )
 
 
+def vague_attribution_findings(
+    path_label: str,
+    lines: list[str],
+    visible: list[str],
+    line_limit: int,
+) -> list[Finding]:
+    """Flag vague attributions unless the enclosing sentence already contains a citation."""
+    findings: list[Finding] = []
+    for line_index, candidate in enumerate(visible[:line_limit]):
+        raw_line = lines[line_index]
+        for match in VAGUE_ATTRIBUTION_RE.finditer(candidate):
+            if not match.group(0).startswith("学界普遍"):
+                left = max(
+                    raw_line.rfind(sep, 0, match.start())
+                    for sep in ("。", "！", "？", "；")
+                )
+                sent_start = left + 1 if left != -1 else 0
+                right_candidates = [
+                    idx for sep in ("。", "！", "？", "；")
+                    if (idx := raw_line.find(sep, match.end())) != -1
+                ]
+                sent_end = min(right_candidates) + 1 if right_candidates else len(raw_line)
+                if SENTENCE_CITATION_RE.search(raw_line[sent_start:sent_end]):
+                    continue
+            findings.append(
+                Finding(
+                    path=path_label,
+                    line=line_index + 1,
+                    column=match.start() + 1,
+                    severity="medium",
+                    category="evidence-review",
+                    pattern_id="vague-attribution",
+                    match=raw_line[match.start() : match.end()],
+                    count=1,
+                    excerpt=excerpt(raw_line, match.start(), match.end()),
+                    advice="核对相邻引用与来源层级；无可回查来源时不要保留模糊背书。",
+                )
+            )
+    return findings
+
+
 def paired_skeleton_findings(
     path_label: str,
     lines: list[str],
     visible: list[str],
     line_limit: int,
 ) -> list[Finding]:
-    """Flag repeated contrast/parallel skeletons only when clustered in visible text."""
+    """Flag repeated contrast/parallel skeletons using length-calibrated thresholds."""
     findings: list[Finding] = []
+    visible_chars = sum(len(re.sub(r"\s+", "", line)) for line in visible[:line_limit])
     for severity, category, pattern_id, regex_text, advice in PAIRED_SKELETONS:
+        min_count, per_1k = PAIRED_SKELETON_THRESHOLDS.get(pattern_id, (3, 0.8))
         compiled = re.compile(regex_text, re.IGNORECASE)
         hits: list[tuple[int, int, int]] = []
         for line_index, candidate in enumerate(visible[:line_limit]):
             for match in compiled.finditer(candidate):
                 hits.append((line_index, match.start(), match.end()))
-        if len(hits) < PAIRED_SKELETON_MIN_COUNT:
+        if len(hits) < min_count:
+            continue
+        if visible_chars >= 1000 and len(hits) * 1000 <= visible_chars * per_1k:
             continue
         first_line, start, end = hits[0]
         findings.append(
@@ -1073,6 +1154,7 @@ def scan(
 
     if delivery_mode != "review-only":
         add_pattern_findings(findings, path_label, lines, visible, SEMANTIC_PATTERNS, line_limit)
+        findings.extend(vague_attribution_findings(path_label, lines, visible, line_limit))
         findings.extend(paired_skeleton_findings(path_label, lines, visible, line_limit))
         findings.extend(frequency_findings(path_label, lines, visible, line_limit))
     if delivery_mode in ("body-only", "body-with-suggestions"):

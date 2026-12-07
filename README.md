@@ -1,6 +1,6 @@
 # 中文论文写作 Skill
 
-[![Version](https://img.shields.io/badge/version-0.2.3-blue)](https://github.com/gongyu0918-debug/chinese-academic-writing-skill/releases/tag/v0.2.3)
+[![Version](https://img.shields.io/badge/version-0.2.4-blue)](https://github.com/gongyu0918-debug/chinese-academic-writing-skill/releases/tag/v0.2.4)
 [![ClawHub downloads: 2,980](https://img.shields.io/badge/ClawHub%20downloads-2%2C980-2f80ed)](https://clawhub.ai/gongyu0918-debug/chinese-academic-writing-assistant)
 [![SkillHub downloads: 17,193](https://img.shields.io/badge/SkillHub%20downloads-17%2C193-2f855a)](https://skillhub.cn/skills/user_f3d82da7/chinese-academic-writing-assistant)
 [![WorkBuddy installs: 1.92w](https://img.shields.io/badge/WorkBuddy%20installs-1.92w-7c3aed)](https://www.workbuddy.cn/share/asset?extra_from=&resource_type=link&shareCode=cs261205KG3szjX3hTJUbUqjsrBnZ2&share_way=link&sig=EfDq68qvE9riaREQ)
@@ -51,8 +51,8 @@
 
 ## 获取与安装
 
-- **GitHub 手动安装**：前往 [v0.2.3 发布页](https://github.com/gongyu0918-debug/chinese-academic-writing-skill/releases/tag/v0.2.3) 下载，将 `chinese-academic-writing-assistant` 文件夹放入所用 AI 客户端的 Skill 目录（如 `~/.agents/skills/`、`~/.claude/skills/`、`~/.codex/skills/` 等），在对话中通过 `$chinese-academic-writing-assistant` 或直接描述论文需求即可使用。
-- **各平台商店**：已在 [SkillHub](https://skillhub.cn/skills/user_f3d82da7/chinese-academic-writing-assistant) 与 [ClawHub](https://clawhub.ai/gongyu0918-debug/chinese-academic-writing-assistant) 同步 `v0.2.3`（ClawHub 按平台协议约定采用 MIT-0），[WorkBuddy 分享页](https://www.workbuddy.cn/share/asset?extra_from=&resource_type=link&shareCode=cs261205KG3szjX3hTJUbUqjsrBnZ2&share_way=link&sig=EfDq68qvE9riaREQ) 暂留 `v0.2.2`。
+- **GitHub 手动安装**：前往 [v0.2.4 发布页](https://github.com/gongyu0918-debug/chinese-academic-writing-skill/releases/tag/v0.2.4) 下载，将 `chinese-academic-writing-assistant` 文件夹放入所用 AI 客户端的 Skill 目录（如 `~/.agents/skills/`、`~/.claude/skills/`、`~/.codex/skills/` 等），在对话中通过 `$chinese-academic-writing-assistant` 或直接描述论文需求即可使用。
+- **各平台商店**：已在 [SkillHub](https://skillhub.cn/skills/user_f3d82da7/chinese-academic-writing-assistant)、[ClawHub](https://clawhub.ai/gongyu0918-debug/chinese-academic-writing-assistant) 与 [WorkBuddy 分享页](https://www.workbuddy.cn/share/asset?extra_from=&resource_type=link&shareCode=cs261205KG3szjX3hTJUbUqjsrBnZ2&share_way=link&sig=EfDq68qvE9riaREQ) 同步 `v0.2.4`（ClawHub 按平台协议约定采用 MIT-0）。
 
 ## 使用须知
 
@@ -61,6 +61,6 @@
 
 ## 版本与许可
 
-- 当前版本：**`0.2.3`**（更新记录见 [Git 提交历史](https://github.com/gongyu0918-debug/chinese-academic-writing-skill/commits/main) 与 [Releases](https://github.com/gongyu0918-debug/chinese-academic-writing-skill/releases)）。
+- 当前版本：**`0.2.4`**（更新记录见 [Git 提交历史](https://github.com/gongyu0918-debug/chinese-academic-writing-skill/commits/main) 与 [Releases](https://github.com/gongyu0918-debug/chinese-academic-writing-skill/releases)）。
 - 开源协议：[MIT License](LICENSE)（同作者姐妹仓库：[中文公文写作 Skill](https://github.com/gongyu0918-debug/chinese-official-writing-skill)）。
 - 问题反馈：请提交 [GitHub Issue](https://github.com/gongyu0918-debug/chinese-academic-writing-skill/issues)（请仅附可公开的脱敏文本与预期结果）。
