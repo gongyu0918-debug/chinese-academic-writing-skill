@@ -89,6 +89,37 @@ GENERIC_NARRATIVE_PERIOD_SUFFIXES = (
     "疫情", "冲击", "危机", "改革", "试点", "政策", "工程", "行动", "计划", "战争", "事件",
 )
 LATEX_CITATION = re.compile(r"\\cite\w*\{[^{}\n]+\}")
+FOOTNOTE_CITATION = re.compile(
+    r"\[\^(?:en)?\d+\](?!\s*[:：])"
+    r"|(?<=[\u4e00-\u9fffA-Za-z0-9）》」”])[①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮⑯⑰⑱⑲⑳](?=[。！？，；,;.!?）)\s]|$)"
+    r"|\\footnote\{[^{}\n]*\}"
+)
+FOOTNOTE_DEFINITION_LINE = re.compile(r"^\s*\[\^(?:en)?\d+\]\s*[:：]")
+SECONDARY_LEAD_PREFIX = re.compile(
+    r"^(?:转引自|引自|参见|详见|cited\s+in|see(?:\s+also)?|cf\.?)\s*",
+    re.IGNORECASE,
+)
+SECONDARY_PAGE_SUFFIX = (
+    r"(?:\s*[,，:：]\s*(?:pp?\.?\s*\d+(?:\s*[-–—]\s*\d+)?|第?\s*\d+(?:\s*[-–—]\s*\d+)?\s*页|\d+(?:\s*[-–—]\s*\d+)?))?"
+)
+SECONDARY_NARRATIVE_AY = re.compile(
+    rf"(?P<orig_author>{NARRATIVE_AUTHOR_TOKEN})\s*[（(]\s*(?P<orig_years>{YEAR_LIST})\s*[,，;；]\s*"
+    rf"(?:转引自|引自|cited\s+in)\s*(?P<sec_author>{AUTHOR_TOKEN})\s*[,，]\s*(?P<sec_years>{YEAR_LIST}){SECONDARY_PAGE_SUFFIX}\s*[）)]",
+    re.IGNORECASE,
+)
+SECONDARY_PAREN_COMBINED_AY = re.compile(
+    rf"[（(]\s*(?P<orig_author>{AUTHOR_TOKEN})\s*[,，]\s*(?P<orig_years>{YEAR_LIST})\s*[,，;；]\s*"
+    rf"(?:转引自|引自|cited\s+in)\s*(?P<sec_author>{AUTHOR_TOKEN})\s*[,，]\s*(?P<sec_years>{YEAR_LIST}){SECONDARY_PAGE_SUFFIX}\s*[）)]",
+    re.IGNORECASE,
+)
+SECONDARY_PAREN_STANDALONE_AY = re.compile(
+    rf"[（(]\s*(?:转引自|引自|cited\s+in)\s*(?P<sec_author>{AUTHOR_TOKEN})\s*[,，]\s*(?P<sec_years>{YEAR_LIST}){SECONDARY_PAGE_SUFFIX}\s*[）)]",
+    re.IGNORECASE,
+)
+SECONDARY_PAREN_NUMERIC = re.compile(
+    r"[（(]\s*(?:转引自|引自|cited\s+in)[^）)\n]{0,36}\[\d[\d\s,，;；–—-]*\]\s*[）)]",
+    re.IGNORECASE,
+)
 DOI = re.compile(r"\b10\.\d{4,9}/[-._;()/:A-Z0-9]+", re.IGNORECASE)
 SENTENCE = re.compile(r"[^。！？!?；;]+[。！？!?；;]?", re.MULTILINE)
 OWN_STUDY = re.compile(
@@ -115,7 +146,7 @@ GENERAL_CLAIM = re.compile(
 LOWERCASE_PARTICLE_LEAD = re.compile(
     r"^(?:(?:van|von|de|del|della|der|la|le|di|da|st\.?)\s+)+[A-Z]"
 )
-BIB_TYPE_BRACKET = re.compile(r"[\[［][A-Z]{1,2}(?:/[A-Z]{2})?[\]］]")
+BIB_TYPE_BRACKET = re.compile(r"[\[［][A-Z]{1,3}(?:/[A-Z]{2})?[\]］]")
 NON_AUTHOR_REF_SUFFIXES = (
     "学报", "杂志", "期刊", "出版社", "大学", "学院", "社会科学版）", "自然科学版）", "哲学社会科学版）",
     "Publishers", "Publisher", "Press", "University", "Journal", "Review", "Transactions", "Proceedings",
@@ -223,10 +254,12 @@ def numeric_citations(text: str) -> list[int]:
     return audit_numeric_citations(text)[0]
 
 
-def audit_numeric_citations(text: str) -> tuple[list[int], list[Finding]]:
+def audit_numeric_citations(text: str) -> tuple[list[int], list[Finding], list[tuple[int, int, str]]]:
     masked = mask_body_non_prose(text)
     values: list[int] = []
     findings: list[Finding] = []
+    first_appearances: list[tuple[int, int, str]] = []
+    seen_ids: set[int] = set()
     line_no = 1
     previous_end = 0
     for match in NUMERIC_CITATION.finditer(masked):
@@ -238,6 +271,10 @@ def audit_numeric_citations(text: str) -> tuple[list[int], list[Finding]]:
             previous_end = match.end()
             continue
         parsed, unparsed = parse_numeric_group(inner)
+        for num in parsed:
+            if num not in seen_ids:
+                seen_ids.add(num)
+                first_appearances.append((num, line_no, text[match.start() : match.end()][:100]))
         values.extend(parsed)
         if unparsed:
             findings.append(
@@ -252,7 +289,7 @@ def audit_numeric_citations(text: str) -> tuple[list[int], list[Finding]]:
             )
         line_no += masked.count("\n", match.start(), match.end())
         previous_end = match.end()
-    return values, findings
+    return values, findings, first_appearances
 
 
 def narrative_author_year_matches(text: str) -> list[re.Match[str]]:
@@ -278,7 +315,13 @@ def is_generic_narrative_author(author: str) -> bool:
 
 
 def has_author_year_citation(text: str) -> bool:
-    return bool(PARENTHETICAL_AUTHOR_YEAR.search(text) or narrative_author_year_matches(text))
+    return bool(
+        PARENTHETICAL_AUTHOR_YEAR.search(text)
+        or narrative_author_year_matches(text)
+        or SECONDARY_NARRATIVE_AY.search(text)
+        or SECONDARY_PAREN_COMBINED_AY.search(text)
+        or SECONDARY_PAREN_STANDALONE_AY.search(text)
+    )
 
 
 AUTHOR_YEAR_SINGLE = re.compile(
@@ -317,9 +360,10 @@ def _split_author_parts(cleaned: str) -> list[str]:
 
 
 def normalize_author_key(raw: str) -> str:
-    cleaned = re.sub(r"\s+", " ", raw.strip()).rstrip(".。")
+    cleaned = SECONDARY_LEAD_PREFIX.sub("", re.sub(r"\s+", " ", raw.strip())).rstrip(".。")
     parts = _split_author_parts(cleaned)
     first = (parts[0] if parts else cleaned).rstrip(".。")
+    first = SECONDARY_LEAD_PREFIX.sub("", first)
     first = re.sub(r"(?:等|et\s+al\.?)$", "", first, flags=re.IGNORECASE).strip().rstrip(".。")
     if re.search(r"[\u4e00-\u9fff]", first):
         return re.sub(r"\s+", "", first).replace("•", "·")
@@ -375,10 +419,70 @@ def strip_cn_narrative_prefix(author: str, *, after_close_paren: bool = False) -
     return cleaned
 
 
-def extract_author_year_citations(text: str) -> list[tuple[int, str, str, str]]:
+def _sentence_bounds_at(text: str, pos: int) -> tuple[int, int]:
+    seps = ("。", "！", "？", "；", ";", "\n")
+    left = max((text.rfind(sep, 0, pos) for sep in seps), default=-1)
+    right_candidates = [idx for sep in seps if (idx := text.find(sep, pos)) != -1]
+    right = min(right_candidates) if right_candidates else len(text)
+    return left + 1, right
+
+
+def extract_author_year_citations_with_secondary(
+    text: str,
+) -> tuple[list[tuple[int, str, str, str]], dict[tuple[str, str], tuple[int, str]]]:
     masked = mask_body_non_prose(text)
     citations: list[tuple[int, str, str, str]] = []
+    secondary_originals: dict[tuple[str, str], tuple[int, str]] = {}
+    consumed_spans: list[tuple[int, int]] = []
+    standalone_sec_sentences: list[tuple[int, int, int]] = []
+
+    def overlaps_consumed(start: int, end: int) -> bool:
+        return any(start < c_end and end > c_start for c_start, c_end in consumed_spans)
+
+    for pattern, is_narrative in (
+        (SECONDARY_NARRATIVE_AY, True),
+        (SECONDARY_PAREN_COMBINED_AY, False),
+    ):
+        for match in pattern.finditer(masked):
+            if overlaps_consumed(match.start(), match.end()):
+                continue
+            consumed_spans.append((match.start(), match.end()))
+            line_no = masked.count("\n", 0, match.start()) + 1
+            raw_orig = match.group("orig_author")
+            if is_narrative:
+                after_close = match.start() > 0 and masked[match.start() - 1] in "）)"
+                raw_orig = strip_cn_narrative_prefix(raw_orig, after_close_paren=after_close)
+            orig_key = normalize_author_key(raw_orig)
+            sec_key = normalize_author_key(match.group("sec_author"))
+            display = re.sub(r"\s+", " ", match.group(0)).strip()
+            if orig_key:
+                for ym in AUTHOR_YEAR_YEAR_CAPTURE.finditer(match.group("orig_years")):
+                    secondary_originals.setdefault((orig_key, ym.group(1).lower()), (line_no, display))
+            if sec_key:
+                for ym in AUTHOR_YEAR_YEAR_CAPTURE.finditer(match.group("sec_years")):
+                    citations.append((line_no, sec_key, ym.group(1).lower(), display))
+
+    for match in SECONDARY_PAREN_STANDALONE_AY.finditer(masked):
+        if overlaps_consumed(match.start(), match.end()):
+            continue
+        consumed_spans.append((match.start(), match.end()))
+        line_no = masked.count("\n", 0, match.start()) + 1
+        sec_key = normalize_author_key(match.group("sec_author"))
+        display = re.sub(r"\s+", " ", match.group(0)).strip()
+        if sec_key:
+            for ym in AUTHOR_YEAR_YEAR_CAPTURE.finditer(match.group("sec_years")):
+                citations.append((line_no, sec_key, ym.group(1).lower(), display))
+        s_start, _ = _sentence_bounds_at(masked, match.start())
+        standalone_sec_sentences.append((s_start, match.start(), line_no))
+
+    for match in SECONDARY_PAREN_NUMERIC.finditer(masked):
+        s_start, _ = _sentence_bounds_at(masked, match.start())
+        line_no = masked.count("\n", 0, match.start()) + 1
+        standalone_sec_sentences.append((s_start, match.start(), line_no))
+
     for match in PARENTHETICAL_AUTHOR_YEAR.finditer(masked):
+        if overlaps_consumed(match.start(), match.end()):
+            continue
         line_no = masked.count("\n", 0, match.start()) + 1
         inner = re.sub(r"\s+", " ", match.group(0)[1:-1]).strip()
         for part in re.split(r"[;；]", inner):
@@ -390,16 +494,31 @@ def extract_author_year_citations(text: str) -> list[tuple[int, str, str, str]]:
                 continue
             for y_match in AUTHOR_YEAR_YEAR_CAPTURE.finditer(single.group("years")):
                 citations.append((line_no, author_key, y_match.group(1).lower(), part.strip()))
+
     for match in narrative_author_year_matches(masked):
+        if overlaps_consumed(match.start(), match.end()):
+            continue
         line_no = masked.count("\n", 0, match.start()) + 1
         raw_author = match.group("author")
         after_close = match.start() > 0 and masked[match.start() - 1] in "）)"
         author_key = normalize_author_key(strip_cn_narrative_prefix(raw_author, after_close_paren=after_close))
         if not author_key:
             continue
+        display = re.sub(r"\s+", " ", match.group(0)).strip()
+        is_preceding_secondary = any(
+            s_start <= match.start() < sec_pos for s_start, sec_pos, _ in standalone_sec_sentences
+        )
         for y_match in AUTHOR_YEAR_YEAR_CAPTURE.finditer(match.group("years")):
-            citations.append((line_no, author_key, y_match.group(1).lower(), re.sub(r"\s+", " ", match.group(0)).strip()))
-    return citations
+            yr = y_match.group(1).lower()
+            if is_preceding_secondary:
+                secondary_originals.setdefault((author_key, yr), (line_no, display))
+            else:
+                citations.append((line_no, author_key, yr, display))
+    return citations, secondary_originals
+
+
+def extract_author_year_citations(text: str) -> list[tuple[int, str, str, str]]:
+    return extract_author_year_citations_with_secondary(text)[0]
 
 
 def _check_duplicate_dois(entries: list[tuple[str, int, str]]) -> list[Finding]:
@@ -532,7 +651,10 @@ def author_year_reference_entries(
 
 
 def strip_author_year_citations(text: str) -> str:
-    stripped = PARENTHETICAL_AUTHOR_YEAR.sub("", text)
+    stripped = SECONDARY_PAREN_COMBINED_AY.sub("", text)
+    stripped = SECONDARY_PAREN_STANDALONE_AY.sub("", stripped)
+    stripped = SECONDARY_NARRATIVE_AY.sub(lambda m: m.group("orig_author"), stripped)
+    stripped = PARENTHETICAL_AUTHOR_YEAR.sub("", stripped)
 
     def keep_author(match: re.Match[str]) -> str:
         raw_author = match.group("author")
@@ -551,7 +673,11 @@ def has_citation_marker(text: str) -> bool:
         for m in NUMERIC_CITATION.finditer(masked)
     ):
         return True
-    return bool(has_author_year_citation(masked) or LATEX_CITATION.search(masked))
+    return bool(
+        has_author_year_citation(masked)
+        or LATEX_CITATION.search(masked)
+        or FOOTNOTE_CITATION.search(masked)
+    )
 
 
 def citation_schemes(text: str) -> set[str]:
@@ -566,6 +692,8 @@ def citation_schemes(text: str) -> set[str]:
         schemes.add("author-year")
     if LATEX_CITATION.search(masked):
         schemes.add("latex")
+    if FOOTNOTE_CITATION.search(masked):
+        schemes.add("footnote")
     return schemes
 
 
@@ -652,7 +780,15 @@ def sentence_rows(body: str) -> list[tuple[int, str]]:
         joined_raw = "\n".join(block_raw)
         joined_masked = mask_body_non_prose(joined_raw)
         boundaries = list(joined_masked)
-        for pattern in (NUMERIC_CITATION, PARENTHETICAL_AUTHOR_YEAR, LATEX_CITATION):
+        for pattern in (
+            NUMERIC_CITATION,
+            SECONDARY_PAREN_COMBINED_AY,
+            SECONDARY_PAREN_STANDALONE_AY,
+            SECONDARY_NARRATIVE_AY,
+            PARENTHETICAL_AUTHOR_YEAR,
+            LATEX_CITATION,
+            FOOTNOTE_CITATION,
+        ):
             for citation in pattern.finditer(joined_masked):
                 boundaries[citation.start() : citation.end()] = "x" * len(citation.group(0))
         for match in SENTENCE.finditer("".join(boundaries)):
@@ -667,7 +803,12 @@ def sentence_rows(body: str) -> list[tuple[int, str]]:
     for line_no, (raw_line, m_line) in enumerate(zip(raw_lines, masked_lines), start=1):
         stripped = m_line.strip()
         raw_stripped = raw_line.strip()
-        if not stripped or raw_stripped.startswith("#") or raw_stripped.startswith("|"):
+        if (
+            not stripped
+            or raw_stripped.startswith("#")
+            or raw_stripped.startswith("|")
+            or FOOTNOTE_DEFINITION_LINE.match(raw_stripped)
+        ):
             flush_block()
             continue
         if BLOCK_BOUNDARY.match(raw_stripped):
@@ -681,7 +822,10 @@ def sentence_rows(body: str) -> list[tuple[int, str]]:
 
 
 def is_claim_candidate(sentence: str, mode: str) -> bool:
-    visible = NUMERIC_CITATION.sub("", LATEX_CITATION.sub("", mask_body_non_prose(sentence)))
+    visible = FOOTNOTE_CITATION.sub(
+        "",
+        NUMERIC_CITATION.sub("", LATEX_CITATION.sub("", mask_body_non_prose(sentence))),
+    )
     visible = strip_author_year_citations(visible).strip()
     if OWN_STUDY.match(visible) and not EXTERNAL_ATTRIBUTION.search(visible):
         return False
@@ -722,10 +866,55 @@ def _resolve_chinese_ay_key(
 
 def analyze(text: str, *, mode: str = "general", minimum_marker_coverage: float | None = None) -> dict:
     body, references, heading_line = split_document(text)
-    used, numeric_findings = audit_numeric_citations(body)
+    used, numeric_findings, first_appearances = audit_numeric_citations(body)
     entries, findings = reference_entries(references, heading_line)
     findings.extend(numeric_findings)
     schemes = citation_schemes(body)
+
+    # Only enforce full-manuscript sequential order & gap checks when sequence starts at [1]
+    # (prevents false alarms on single-chapter excerpts like Ch. 3 citing [19] then revisiting Ch. 1's [5]).
+    used_set = set(used)
+    starts_at_one = (1 in used_set) or (1 in entries)
+    if starts_at_one and first_appearances:
+        max_first_seen = 0
+        for num, ln, raw_excerpt in first_appearances:
+            if max_first_seen and num < max_first_seen:
+                findings.append(
+                    Finding(
+                        ln,
+                        "medium",
+                        "citation-structure",
+                        "out-of-order-numeric-citation",
+                        f"编号引文 [{num}] 首次出现晚于更大编号 [{max_first_seen}]；顺序编码制须按正文首次出现先后递增编号",
+                        raw_excerpt,
+                    )
+                )
+                break
+            if num > max_first_seen:
+                max_first_seen = num
+
+    has_unparsed_numeric = any(f.code == "unparsed-numeric-citation" for f in numeric_findings)
+    if (
+        not has_unparsed_numeric
+        and len(entries) >= 2
+        and 1 in entries
+        and max(entries) <= 500
+    ):
+        missing_seq = [idx for idx in range(1, max(entries) + 1) if idx not in entries]
+        if missing_seq:
+            gap_preview = ", ".join(f"[{idx}]" for idx in missing_seq[:5])
+            suffix = " 等" if len(missing_seq) > 5 else ""
+            first_ref_line = min(ln for ln, _ in entries.values())
+            findings.append(
+                Finding(
+                    first_ref_line,
+                    "medium",
+                    "reference-structure",
+                    "numeric-reference-gap",
+                    f"文后顺序编码参考文献存在跳号，缺失 {gap_preview}{suffix}",
+                    gap_preview,
+                )
+            )
 
     for identifier in sorted(set(used) - set(entries)):
         findings.append(Finding(1, "high", "citation-mapping", "missing-reference-entry", f"正文使用 [{identifier}]，文后未找到对应编号条目", f"[{identifier}]"))
@@ -739,7 +928,7 @@ def analyze(text: str, *, mode: str = "general", minimum_marker_coverage: float 
     if references.strip():
         ay_entries, ay_findings, ay_doi_candidates = author_year_reference_entries(references, heading_line)
         findings.extend(ay_findings)
-        ay_citations = extract_author_year_citations(body)
+        ay_citations, secondary_originals = extract_author_year_citations_with_secondary(body)
         # Only enforce author-year bidirectional mapping when the bibliography actually lists author-year entries,
         # or when there are no numeric bibliography entries at all (pure author-year draft).
         if ay_entries or (not entries and ay_citations):
@@ -747,6 +936,10 @@ def analyze(text: str, *, mode: str = "general", minimum_marker_coverage: float 
             for line_no, author_key, year, raw_display in ay_citations:
                 resolved_key = _resolve_chinese_ay_key(author_key, year, ay_entries)
                 cited_keys.setdefault(resolved_key, (line_no, raw_display))
+            resolved_secondary: dict[tuple[str, str], tuple[int, str]] = {}
+            for (orig_author, orig_year), meta in secondary_originals.items():
+                resolved_orig = _resolve_chinese_ay_key(orig_author, orig_year, ay_entries)
+                resolved_secondary.setdefault(resolved_orig, meta)
             for key, (line_no, raw_display) in cited_keys.items():
                 if key not in ay_entries:
                     findings.append(
@@ -759,7 +952,19 @@ def analyze(text: str, *, mode: str = "general", minimum_marker_coverage: float 
                             raw_display[:100],
                         )
                     )
-            for key in sorted(set(ay_entries) - set(cited_keys)):
+            for orig_key, (orig_line, orig_display) in resolved_secondary.items():
+                if orig_key in ay_entries and orig_key not in cited_keys:
+                    findings.append(
+                        Finding(
+                            orig_line,
+                            "low",
+                            "citation-mapping",
+                            "secondary-source-listed-directly",
+                            f"正文将 ({orig_key[0]}, {orig_key[1]}) 标为二手转引，但文后直接著录了该条目；请核对是否已实读原文献（GB/T 7714 未读原文献不列入文后）",
+                            orig_display[:100],
+                        )
+                    )
+            for key in sorted(set(ay_entries) - set(cited_keys) - set(resolved_secondary)):
                 for line_no, content in ay_entries[key]:
                     findings.append(
                         Finding(
@@ -772,7 +977,7 @@ def analyze(text: str, *, mode: str = "general", minimum_marker_coverage: float 
                         )
                     )
             if ay_entries:
-                ay_utilization = len(set(cited_keys) & set(ay_entries)) / len(ay_entries)
+                ay_utilization = len((set(cited_keys) | set(resolved_secondary)) & set(ay_entries)) / len(ay_entries)
     if ay_doi_candidates:
         numeric_dois = [(f"[{identifier}]", line_no, content) for identifier, (line_no, content) in entries.items()]
         findings.extend(_check_duplicate_dois([*numeric_dois, *ay_doi_candidates]))
@@ -843,6 +1048,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--mode", choices=("general", "literature-review", "proposal"), default="general")
     parser.add_argument("--minimum-marker-coverage", type=float, help="Explicit structural marker threshold from 0 to 1; no default is assumed and semantic support is not inferred.")
     parser.add_argument("--encoding", help="Encoding for plain-text inputs.")
+    parser.add_argument("--no-docx-notes", action="store_true", help="Skip automatic extraction of DOCX footnotes/endnotes.")
+    parser.add_argument("--include-docx-comments", action="store_true", help="Also extract DOCX marginal comments.")
     parser.add_argument("--json", action="store_true")
     parser.add_argument("--strict", action="store_true", help="Return 1 for high structural findings or an explicit threshold failure; never rewrites.")
     args = parser.parse_args(argv)
@@ -853,7 +1060,12 @@ def main(argv: list[str] | None = None) -> int:
     read_error = False
     for file_arg in args.files:
         try:
-            path_label, content = read_text(file_arg, args.encoding)
+            path_label, content = read_text(
+                file_arg,
+                args.encoding,
+                include_docx_notes=not args.no_docx_notes,
+                include_docx_comments=args.include_docx_comments,
+            )
         except InputReadError as exc:
             print(f"ERROR: {exc}", file=sys.stderr)
             read_error = True
