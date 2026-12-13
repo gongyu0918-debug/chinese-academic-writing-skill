@@ -1,7 +1,7 @@
 # 中文论文写作 Skill
 
-[![Version](https://img.shields.io/badge/version-0.2.5-blue)](https://github.com/gongyu0918-debug/chinese-academic-writing-skill/releases/tag/v0.2.5)
-[![ClawHub downloads: 3,109](https://img.shields.io/badge/ClawHub%20downloads-3%2C109-2f80ed)](https://clawhub.ai/gongyu0918-debug/chinese-academic-writing-assistant)
+[![Version](https://img.shields.io/badge/version-0.2.6-blue)](https://github.com/gongyu0918-debug/chinese-academic-writing-skill/releases/tag/v0.2.6)
+[![ClawHub downloads: 3,216](https://img.shields.io/badge/ClawHub%20downloads-3%2C216-2f80ed)](https://clawhub.ai/gongyu0918-debug/chinese-academic-writing-assistant)
 [![SkillHub downloads: 1.9w](https://img.shields.io/badge/SkillHub%20downloads-1.9w-2f855a)](https://skillhub.cn/skills/user_f3d82da7/chinese-academic-writing-assistant)
 [![WorkBuddy installs: 2.01w](https://img.shields.io/badge/WorkBuddy%20installs-2.01w-7c3aed)](https://www.workbuddy.cn/share/asset?extra_from=&resource_type=link&shareCode=cs261205KG3szjX3hTJUbUqjsrBnZ2&share_way=link&sig=EfDq68qvE9riaREQ)
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
@@ -11,20 +11,21 @@
 ## 核心能力
 
 - **分体裁精准成稿（告别“一套八股文”）**
-  - **普通与实证论文**：打通研究缺口、假说提出（`H1/H2`）、基准估计与稳健性边界、讨论局限到结论回应的推导链条；先报核心发现再展开细节，不把三线表逐格抄成流水账。
+  - **普通与实证论文**：打通研究缺口、假说提出（`H1/H2`）、基准估计与稳健性边界、讨论局限到结论回应的推导链条；按学科自然统一第一人称与章节层级（经管/工科主流用“本文”、农医/生物/心理主流用“本研究”、法学/人文用“本文/笔者”），先报核心发现再展开细节，严分百分数与百分点、规范统计汇报（不将 `p < 0.001` 写成 `p = 0.000`），不把三线表逐格抄成流水账。
   - **工科系统设计 / 算法实验型论文**：系统类紧扣“需求指标—总体架构—关键实现—压力测试”；算法/深度学习类贯通“问题形式化—模块设计—基线公平对齐—消融实验（Ablation）—开销与失败边界”，不写成操作说明书或源码堆砌。
-  - **专硕（MPA / MBA）案例诊断型论文**：建立“案例事实 → 核心症结 → 理论成因 → 一对一针对性对策”对应链条，去掉脱离材料的万金油口号。
-  - **自然实验 / 理工农医湿实验（IMRaD）**：覆盖实验材料与试剂仪器、重复数与对照分组、均值±标准差及统计检验汇报，严守实验记录不补造参数。
+  - **专硕（MPA / MBA）案例诊断型论文**：建立“案例事实 → 核心症结 → 理论成因 → 一对一针对性对策”对应链条，对策保持学者分析视角，去掉脱离材料的万金油与公文祈使口号。
+  - **自然实验 / 理工农医湿实验（IMRaD）**：覆盖实验材料与试剂仪器、重复数与对照分组、均值±标准差、效应量与 95% 置信区间及统计检验汇报，严守实验记录不补造参数。
   - **人文史料、质性田野与法学规范**：区分多源史料立场、以分析概念统领访谈编码、支持学说/判例比较与连续页下注体例；同时支持博士论文分章/分节协作及致谢、AI 声明文字整理。
 - **开题报告与文献综述专项规范**
   - **开题四类状态严格隔离**：明确区分 `已有基础`、`正在开展`、`拟开展工作` 与 `预期产出`，绝不把计划内容写成既成结论；自动剥离学院模板中的《填表说明》、示例数据与废止旧标准号（如 `GB 7714-87`）。
   - **综述不“报菜名”**：按理论脉络、机制分歧或方法演进横向对比综合；明确二手转引（正文标明“转引自”，文后仅列实际读到的文献），无来源时不硬编正文。
-- **导师批注修稿与克制去“AI 味”**
-  - **模糊批注直击改法**：把“太像工作总结”“综述像报菜名”“前后两张皮”“分析深度不够”拆解为具体修改动作；逐条按意见修稿时可附紧凑**意见对照表**（`意见编号 | 原文位置 | 处理状态 | 改动与依据`）。
-  - **去 AI 骨架、反黑话与反句尾叠甲（起草前必读基线）**：基于分层真实中文论文语料校准，从起草源头破除“双截棍对仗小标题、分维度八股排比段、词条冒号 PPT 体”；清理非专名职场黑话与伪学术连缀空话（含短强调双引号内黑话，保留学科固有术语）；核心条件合理前置、局限集中交代，结果与分析段干脆句号收尾，不逢段必挂分号免责尾巴，熟稿顺畅处保持不动。
+- **导师批注修稿、审稿观感与克制去“AI 味”**
+  - **模糊批注直击改法与体面回应**：把“太像工作总结”“综述像报菜名”“前后两张皮”“分析深度不够”拆解为具体修改动作；逐条按意见修稿时可附紧凑**意见对照表**（`意见编号 | 原文位置 | 处理状态 | 改动与依据`），对需保留原设定的条目提供“先承接关切—再据研究边界说明—补入正文澄清”的礼貌婉拒写法。
+  - **贴合学术共同体观感**：文献述评先肯定既有研究推进再中性定界缺口（不拉踩前人）；研究局限交代外推与测量边界但不自贬失效；政策启示与对策采用条件化分析表述，不切入公文祈使训诫腔。
+  - **去 AI 骨架、反黑话、清禁用成语与反句尾叠甲（起草前必读基线）**：从起草源头破除“双截棍对仗小标题、分维度八股排比段、词条冒号 PPT 体”；清理非专名职场黑话、伪学术连缀空话及文学浮夸/论证偷懒/公文动员类禁用成语（保留学科固有术语与“数字赋能”等核心研究构念），理顺句式杂糅、轻动词虚化与欧化长定语；核心条件合理前置、局限集中交代，结果与分析段干脆句号收尾，不逢段必挂分号免责尾巴，熟稿顺畅处保持不动。
 - **期刊/学校模板优先与现行国标护航**
   - 优先尊重目标期刊专有体例（如社科期刊书名号著者年体例、法学页下注）与学校现行有效机检细则，并以现行国标 `GB/T 7713.1-2025`（学位论文）、`GB/T 7713.2-2022`（学术论文）、`GB/T 7714-2025`（参考文献，含 `[PP]`预印本、`[DS]`数据集、`[A]`档案、`[CM]`舆图/地图等标识）与 `GB/T 6447-2025`（摘要）补位核对。
-  - 分章写作或合稿时，同步核查研究口径、术语规范、缩略词首次括号定义顺序及图表结论前后呼应。
+  - 同步把关 `GB/T 15835` / `GB/T 15834` 学术文字细节（倍数只增不减、概数与界限不叠用、百分数区间留双 `%`、图表点名编号不用“见上图/下表”、直接引语标点、外文缩略词首用正向括注及 `阈值/拟合/反映/截至/权利` 等高频易混词）；分章写作或合稿时联查研究口径、术语规范与图表结论前后呼应。
 
 ## 使用示例
 
@@ -47,13 +48,13 @@
 - **按任务加载，守住材料边界**：先识别文体、任务阶段与材料真实可读深度（已读原文 / 已读摘要 / 仅元数据 / 待核验），只按需加载对应学科规范与国标条目；缺实证数据时只给框架与待补清单，不虚构数据或文献。
 - **3 个只读 Python 3 辅助扫描器（零第三方依赖，由 Skill 在需要时自动调用）**：
   - `citation_audit.py`：核对正文引文标记覆盖率（兼容顺序编码、著者—出版年、页下注与 DOCX 内置脚注）、顺序编码首次出现递增与连续性、二手“转引自”映射及文后文献双向一一对应。
-  - `prose_lint.py`：定位“AI 味”模板句式、双截棍对称标题与排比骨架、职场与伪学术黑话（含短强调引号透传）、句尾分号免责叠甲、过程旁白残留及标点配对风险（仅作回读线索，不盲目改词）。
+  - `prose_lint.py`：定位“AI 味”模板句式、禁用成语与公文祈使腔、双截棍对称标题与排比骨架、职场与伪学术黑话、句尾分号免责叠甲、数值/统计表达（如 `p = 0.000`、概数与界限叠用、倍数减少）、句式杂糅、常见学术错字、图表相对指向及书名号/标点风险（仅作回读线索，不盲目改词）。
   - `manuscript_audit.py`：跨多文件排查完全重复与高重合复述长段、术语变体混用、中英文缩略词先使用后定义（支持 `--auto-abbreviations` 零配置扫描），以及 LaTeX `\label` / `\ref` 交叉引用缺失。
 
 ## 获取与安装
 
-- **GitHub 手动安装**：前往 [v0.2.5 发布页](https://github.com/gongyu0918-debug/chinese-academic-writing-skill/releases/tag/v0.2.5) 下载，将 `chinese-academic-writing-assistant` 文件夹放入所用 AI 客户端的 Skill 目录（如 `~/.agents/skills/`、`~/.claude/skills/`、`~/.codex/skills/` 等），在对话中通过 `$chinese-academic-writing-assistant` 或直接描述论文需求即可使用。
-- **各平台商店**：已在 [SkillHub](https://skillhub.cn/skills/user_f3d82da7/chinese-academic-writing-assistant) 与 [ClawHub](https://clawhub.ai/gongyu0918-debug/chinese-academic-writing-assistant) 同步 `v0.2.5`（ClawHub 按平台协议约定采用 MIT-0）；[WorkBuddy 分享页](https://www.workbuddy.cn/share/asset?extra_from=&resource_type=link&shareCode=cs261205KG3szjX3hTJUbUqjsrBnZ2&share_way=link&sig=EfDq68qvE9riaREQ) 当前为 `v0.2.4`（暂缓同步）。
+- **GitHub 手动安装**：前往 [v0.2.6 发布页](https://github.com/gongyu0918-debug/chinese-academic-writing-skill/releases/tag/v0.2.6) 下载，将 `chinese-academic-writing-assistant` 文件夹放入所用 AI 客户端的 Skill 目录（如 `~/.agents/skills/`、`~/.claude/skills/`、`~/.codex/skills/` 等），在对话中通过 `$chinese-academic-writing-assistant` 或直接描述论文需求即可使用。
+- **各平台商店**：已在 [SkillHub](https://skillhub.cn/skills/user_f3d82da7/chinese-academic-writing-assistant) 与 [ClawHub](https://clawhub.ai/gongyu0918-debug/chinese-academic-writing-assistant) 同步 `v0.2.6`（ClawHub 按平台协议约定采用 MIT-0）；[WorkBuddy 分享页](https://www.workbuddy.cn/share/asset?extra_from=&resource_type=link&shareCode=cs261205KG3szjX3hTJUbUqjsrBnZ2&share_way=link&sig=EfDq68qvE9riaREQ) 当前为 `v0.2.4`（暂缓同步）。
 
 ## 使用须知
 
@@ -62,6 +63,6 @@
 
 ## 版本与许可
 
-- 当前版本：**`0.2.5`**（更新记录见 [Git 提交历史](https://github.com/gongyu0918-debug/chinese-academic-writing-skill/commits/main) 与 [Releases](https://github.com/gongyu0918-debug/chinese-academic-writing-skill/releases)）。
+- 当前版本：**`0.2.6`**（更新记录见 [Git 提交历史](https://github.com/gongyu0918-debug/chinese-academic-writing-skill/commits/main) 与 [Releases](https://github.com/gongyu0918-debug/chinese-academic-writing-skill/releases)）。
 - 开源协议：[MIT License](LICENSE)（同作者姐妹仓库：[中文公文写作 Skill](https://github.com/gongyu0918-debug/chinese-official-writing-skill)）。
 - 问题反馈：请提交 [GitHub Issue](https://github.com/gongyu0918-debug/chinese-academic-writing-skill/issues)（请仅附可公开的脱敏文本与预期结果）。
