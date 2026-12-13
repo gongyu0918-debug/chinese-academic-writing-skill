@@ -2,8 +2,8 @@
 
 [![Version](https://img.shields.io/badge/version-0.2.6-blue)](https://github.com/gongyu0918-debug/chinese-academic-writing-skill/releases/tag/v0.2.6)
 [![ClawHub downloads: 3,216](https://img.shields.io/badge/ClawHub%20downloads-3%2C216-2f80ed)](https://clawhub.ai/gongyu0918-debug/chinese-academic-writing-assistant)
-[![SkillHub downloads: 1.9w](https://img.shields.io/badge/SkillHub%20downloads-1.9w-2f855a)](https://skillhub.cn/skills/user_f3d82da7/chinese-academic-writing-assistant)
-[![WorkBuddy installs: 2.01w](https://img.shields.io/badge/WorkBuddy%20installs-2.01w-7c3aed)](https://www.workbuddy.cn/share/asset?extra_from=&resource_type=link&shareCode=cs261205KG3szjX3hTJUbUqjsrBnZ2&share_way=link&sig=EfDq68qvE9riaREQ)
+[![SkillHub downloads: 2.0w](https://img.shields.io/badge/SkillHub%20downloads-2.0w-2f855a)](https://skillhub.cn/skills/user_f3d82da7/chinese-academic-writing-assistant)
+[![WorkBuddy installs: 2.06w](https://img.shields.io/badge/WorkBuddy%20installs-2.06w-7c3aed)](https://www.workbuddy.cn/share/asset?extra_from=&resource_type=link&shareCode=cs261205KG3szjX3hTJUbUqjsrBnZ2&share_way=link&sig=EfDq68qvE9riaREQ)
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
 让 AI 像熟悉高校论文规范与期刊审稿口径的研究协作者一样，**严格依据你提供的材料与核验来源**，协助完成中文本科/硕士/课程论文（含博士论文分章/分节协作）、开题报告与独立文献综述的提纲、起草、导师批注修稿、去“AI 味”与机械结构、引文核对与独立审稿。
