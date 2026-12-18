@@ -90,7 +90,7 @@ GENERIC_NARRATIVE_PERIOD_SUFFIXES = (
 )
 LATEX_CITATION = re.compile(r"\\cite\w*\{[^{}\n]+\}")
 FOOTNOTE_CITATION = re.compile(
-    r"\[\^(?:en)?\d+\](?!\s*[:：])"
+    r"(?:(?<=\S)\[\^(?:en)?\d+\]|\[\^(?:en)?\d+\](?!\s*[:：]))"
     r"|(?<=[\u4e00-\u9fffA-Za-z0-9）》」”])[①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮⑯⑰⑱⑲⑳](?=[。！？，；,;.!?）)\s]|$)"
     r"|\\footnote\{[^{}\n]*\}"
 )
