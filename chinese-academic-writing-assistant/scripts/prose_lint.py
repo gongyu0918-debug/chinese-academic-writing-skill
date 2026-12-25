@@ -503,6 +503,13 @@ FORMAT_PATTERNS: tuple[Pattern, ...] = (
     (
         "low",
         "format",
+        "code-style-subscript",
+        r"(?<![A-Za-z0-9_\\/])(?:AP|mAP|AR|F|R|H|p|x|y|X|Y|L|T)_(?:[smlijk012]|50|75|max|min|avg|pre|post)(?![A-Za-z0-9_])",
+        "正文中的指标或变量下标宜使用规范上下标排版（如 $\\mathrm{AP}_s$、$F_1$、$R^2$），避免裸写代码风下划线。",
+    ),
+    (
+        "low",
+        "format",
         "missing-subject-through-make",
         r"(?:^|[。！？；\n][ \t\u3000]*)(?:通过|经过|由于|随着)[^，,。！？；\n]{4,40}[，,][ \t\u3000]*(?:使(?!用|命|者|馆|节)|使得|让|令)",
         "核对“通过/由于/随着……，使/让……”句式是否缺主语，必要时删去两者之一。",
@@ -1432,6 +1439,25 @@ INLINE_NON_PROSE_LEN_RE = re.compile(
     r"\$[^$\n]{1,160}\$|\\\([^\n]{1,160}\\\)|\\(?:cite|ref|eqref|label|url)[a-z*]*\{[^{}\n]*\}"
     r"|https?://[^\s<>，。；：！？、“”‘’（）【】\u4e00-\u9fff]+"
 )
+ACADEMIC_CLICHE_HEADING_ATOM = (
+    r"(?:提高(?:政治)?站位|提高思想认识|统一思想认识|强化组织领导|加强组织领导|周密部署|"
+    r"压实(?:工作|主体)?责任|强化(?:担当作为|责任担当|保障措施|宣传引导|统筹协调|督促检查)|"
+    r"加强制度建设|完善制度建设|健全制度体系|完善保障机制|健全保障机制|强化保障机制|"
+    r"优化体制机制|创新工作机制|完善政策体系|加强人才培养|提升治理能力|推动高质量发展|"
+    r"突出重点|精准施策|多措并举|综合施策|狠抓(?:工作)?落实|营造良好氛围)"
+)
+ACADEMIC_CLICHE_HEADING_RE = re.compile(
+    rf"^\s*(?:#{{1,6}}\s+)?(?:[一二三四五六七八九十]+[、.．]\s*|[（(][一二三四五六七八九十\d]+[)）]\s*|\d+(?:\.\d+){{0,2}}\s+)?"
+    rf"{ACADEMIC_CLICHE_HEADING_ATOM}(?:[，,、与和及]{ACADEMIC_CLICHE_HEADING_ATOM}){{1,2}}\s*$"
+)
+BOOK_REPORT_AUTHOR_LEAD_RE = re.compile(
+    r"^(?:[\u4e00-\u9fff]{2,4}(?:[、与和][\u4e00-\u9fff]{2,4}|等)?|[A-Z][A-Za-z\-]{1,20}(?:\s+(?:et\s+al\.|and\s+[A-Z][A-Za-z\-]{1,20}|与\s*[A-Z][A-Za-z\-]{1,20}))?)"
+    r"[ \t]*(?:[（(](?:19|20)\d{2}[a-z]?[）)]|[\[［]\d{1,3}(?:[-–,，]\d{1,3}){0,3}[\]］])"
+    r"[^。！？；\n]{0,28}?(?:指出|认为|发现|提出|表明|证实|研究发现|研究表明|研究认为)"
+)
+BOOK_REPORT_CONTRAST_RE = re.compile(
+    r"(?:然而|但是|不过|相比之下|与之相反|与之不同|不同于|相反|尽管如此|虽然|而|则|分歧|争论|争议|一致|印证|呼应|反驳|修正)"
+)
 
 
 def _has_concrete_anchor(text: str) -> bool:
@@ -1728,7 +1754,8 @@ def structure_findings(
     masks: list[list[bool]] | None = None,
 ) -> list[Finding]:
     findings: list[Finding] = []
-    aligned = aligned_paragraph_blocks(lines, visible, masks, line_limit)
+    block_prot = block_protected_lines(lines)
+    aligned = aligned_paragraph_blocks(lines, visible, masks, line_limit, block_prot)
     blocks = [(ln, vtxt, sec) for ln, vtxt, _, sec, _ in aligned]
 
     starts: dict[str, list[int]] = {}
@@ -2239,6 +2266,95 @@ def structure_findings(
                     advice=f"单段密集出现 {len(lvs)} 处轻动词虚化结构（如“进行了…分析/实现了…提升/发挥了…作用”）；可改回实义动词直陈。",
                 )
             )
+
+    # 6. Hollow academic cliche headings lacking concrete research/policy subjects (0/76 on flagship papers).
+    for idx in range(min(line_limit, len(lines))):
+        if block_prot[idx]:
+            continue
+        raw_s = lines[idx].strip()
+        if raw_s and ACADEMIC_CLICHE_HEADING_RE.match(raw_s):
+            findings.append(
+                Finding(
+                    path=path_label,
+                    line=idx + 1,
+                    column=1,
+                    severity="low",
+                    category="structure-review",
+                    pattern_id="academic-cliche-heading",
+                    match=raw_s[:40],
+                    count=1,
+                    excerpt=raw_s[:56],
+                    advice="该小标题为不含具体研究或政策实词的万能套话帽；宜改为指向具体主体、机制或发现的学术化标题。",
+                )
+            )
+
+    # 7. Book-report literature listing (>= 4 consecutive author-lead sentences or >= 3 consecutive author-lead paragraphs without synthesis/contrast; 0/76 on flagship papers).
+    br_para_streak: list[int] = []
+    for line_no, _, raw_text, _, _ in aligned:
+        if FOOTNOTE_BLOCK_RE.match(raw_text):
+            br_para_streak = []
+            continue
+        sents = [s.strip() for s in _split_cn_sentences(raw_text) if len(re.findall(r"[\u4e00-\u9fff]", s)) >= 8]
+        s_streak = 0
+        max_s_streak = 0
+        for sent in sents:
+            if BOOK_REPORT_AUTHOR_LEAD_RE.match(sent) and not BOOK_REPORT_CONTRAST_RE.search(sent[:25]):
+                s_streak += 1
+                if s_streak > max_s_streak:
+                    max_s_streak = s_streak
+            else:
+                s_streak = 0
+        if max_s_streak >= 4:
+            findings.append(
+                Finding(
+                    path=path_label,
+                    line=line_no,
+                    column=1,
+                    severity="low",
+                    category="structure-review",
+                    pattern_id="book-report-review",
+                    match=f"段内连续 {max_s_streak} 句按“作者(年份)指出/认为”罗列",
+                    count=max_s_streak,
+                    excerpt=lines[line_no - 1].strip()[:56],
+                    advice="文献述评连续多句机械按“某学者指出/认为”报菜名；宜按理论脉络、争论焦点或机制分歧横向归类对话。",
+                )
+            )
+        if sents and BOOK_REPORT_AUTHOR_LEAD_RE.match(sents[0]) and not BOOK_REPORT_CONTRAST_RE.search(raw_text[:40]):
+            br_para_streak.append(line_no)
+        else:
+            if len(br_para_streak) >= 3:
+                first_ln = br_para_streak[0]
+                findings.append(
+                    Finding(
+                        path=path_label,
+                        line=first_ln,
+                        column=1,
+                        severity="low",
+                        category="structure-review",
+                        pattern_id="book-report-review",
+                        match=f"连续 {len(br_para_streak)} 段以“作者(年份)指出/认为”起段",
+                        count=len(br_para_streak),
+                        excerpt=lines[first_ln - 1].strip()[:56],
+                        advice="连续多段机械以单篇文献观点起段（报菜名式综述）；宜先立主题分歧或分析维度，再横向对照文献。",
+                    )
+                )
+            br_para_streak = []
+    if len(br_para_streak) >= 3:
+        first_ln = br_para_streak[0]
+        findings.append(
+            Finding(
+                path=path_label,
+                line=first_ln,
+                column=1,
+                severity="low",
+                category="structure-review",
+                pattern_id="book-report-review",
+                match=f"连续 {len(br_para_streak)} 段以“作者(年份)指出/认为”起段",
+                count=len(br_para_streak),
+                excerpt=lines[first_ln - 1].strip()[:56],
+                advice="连续多段机械以单篇文献观点起段（报菜名式综述）；宜先立主题分歧或分析维度，再横向对照文献。",
+            )
+        )
 
     return findings
 

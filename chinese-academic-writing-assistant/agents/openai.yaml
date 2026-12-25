@@ -1,4 +1,4 @@
 interface:
   display_name: "中文论文写作"
-  short_description: "中文论文、开题报告与文献综述的提纲、起草、修稿、审稿与国标引文核对"
-  default_prompt: "使用 $chinese-academic-writing-assistant，依据我提供或授权核验的材料完成中文论文提纲、起草、改写、审稿或引文格式核对。"
+  short_description: "中文毕业/期刊论文、开题报告与文献综述的提纲、起草、降 AI 味润色、导师批注返修、GB/T 7714 引文核对与独立审稿"
+  default_prompt: "使用 $chinese-academic-writing-assistant，协助完成中文论文、开题报告或文献综述的提纲搭建、据材料起草、降 AI 味润色、按导师批注返修、参考文献核对或独立审稿。"
