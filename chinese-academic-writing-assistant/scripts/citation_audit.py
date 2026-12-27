@@ -265,8 +265,8 @@ def audit_numeric_citations(text: str) -> tuple[list[int], list[Finding], list[t
     for match in NUMERIC_CITATION.finditer(masked):
         line_no += masked.count("\n", previous_end, match.start())
         inner = match.group(1).strip()
-        # Zero-based array indices ([0], Door[0]) and closed intervals ([0, 1]) are not 1-based references.
-        if re.match(r"^0(?:\D|$)", inner):
+        # Zero-based array indices ([0], Door[0]), closed intervals ([0, 1]), and 4-digit years ([2025]) are not 1-based references.
+        if re.match(r"^0(?:\D|$)", inner) or re.fullmatch(r"(?:19|20)\d{2}", inner):
             line_no += masked.count("\n", match.start(), match.end())
             previous_end = match.end()
             continue
@@ -309,6 +309,8 @@ def is_generic_narrative_author(author: str) -> bool:
     cleaned = author.strip()
     return (
         cleaned in GENERIC_NARRATIVE_AUTHORS
+        or cleaned.lower() in ("gs", "审图号")
+        or cleaned.endswith(("法院", "检察院", "仲裁委员会"))
         or bool(GENERIC_NARRATIVE_AUTHOR.fullmatch(cleaned))
         or cleaned.endswith(GENERIC_NARRATIVE_PERIOD_SUFFIXES)
     )
@@ -870,6 +872,41 @@ def analyze(text: str, *, mode: str = "general", minimum_marker_coverage: float 
     entries, findings = reference_entries(references, heading_line)
     findings.extend(numeric_findings)
     schemes = citation_schemes(body)
+    body_ay_all, _ = extract_author_year_citations_with_secondary(body)
+    valid_numeric_used = [n for n in used if 1 <= n <= 500]
+    ay_placeholder_mix = bool(
+        re.search(
+            r"[\u4e00-\u9fff]{2,4}(?:等)?\s*[（(]\s*(?:年份待补|待补年份|作者与年份待补|待核)\s*[）)]",
+            body,
+        )
+    )
+    if len(valid_numeric_used) >= 2 and (len(body_ay_all) >= 2 or ay_placeholder_mix):
+        findings.append(
+            Finding(
+                1,
+                "high",
+                "citation-structure",
+                "mixed-citation-style",
+                "正文同时混用顺序编码（[1]）与著者—出版年制（作者，年份）；全篇须严格统一为单一引文制式",
+                f"numeric={len(valid_numeric_used)}, author_year={len(body_ay_all)}",
+            )
+        )
+    if heading_line is not None and len(entries) <= 1:
+        ref_stripped = references.strip()
+        if ref_stripped and re.fullmatch(
+            r"(?:\[\d+\]\s*[-–—~～]\s*\[\d+\]\s*)?[（(\[【]?(?:略|省略|此处略去|见原文|待补(?:充)?|从略)[^。\n]{0,24}[）)\]】]?\.?",
+            ref_stripped,
+        ):
+            findings.append(
+                Finding(
+                    heading_line,
+                    "medium",
+                    "reference-structure",
+                    "stub-bibliography",
+                    "参考文献栏仅留“略/待补”占位空壳，未列出对应实体文献条目",
+                    ref_stripped[:80],
+                )
+            )
 
     # Only enforce full-manuscript sequential order & gap checks when sequence starts at [1]
     # (prevents false alarms on single-chapter excerpts like Ch. 3 citing [19] then revisiting Ch. 1's [5]).

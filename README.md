@@ -1,7 +1,7 @@
 # 中文论文写作 Skill
 
-[![Version](https://img.shields.io/badge/version-0.2.8-blue)](https://github.com/gongyu0918-debug/chinese-academic-writing-skill/releases/tag/v0.2.8)
-[![ClawHub downloads: 3,216](https://img.shields.io/badge/ClawHub%20downloads-3%2C216-2f80ed)](https://clawhub.ai/gongyu0918-debug/chinese-academic-writing-assistant)
+[![Version](https://img.shields.io/badge/version-0.2.9-blue)](https://github.com/gongyu0918-debug/chinese-academic-writing-skill/releases/tag/v0.2.9)
+[![ClawHub downloads: 3,608](https://img.shields.io/badge/ClawHub%20downloads-3%2C608-2f80ed)](https://clawhub.ai/gongyu0918-debug/chinese-academic-writing-assistant)
 [![SkillHub downloads: 2.0w](https://img.shields.io/badge/SkillHub%20downloads-2.0w-2f855a)](https://skillhub.cn/skills/user_f3d82da7/chinese-academic-writing-assistant)
 [![WorkBuddy installs: 2.06w](https://img.shields.io/badge/WorkBuddy%20installs-2.06w-7c3aed)](https://www.workbuddy.cn/share/asset?extra_from=&resource_type=link&shareCode=cs261205KG3szjX3hTJUbUqjsrBnZ2&share_way=link&sig=EfDq68qvE9riaREQ)
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
@@ -16,7 +16,7 @@
 - **文献综述“报菜名 + 拉踩前人”，研究局限写到“自我否定”**：综述爱按“张三（2020）指出……李四（2021）认为……”机械罗列，引出本文贡献时又贬低前人“存在严重缺陷、流于表面”；写到研究局限则滑向另一头，写出“受限于样本太小，结论仅供参考”，直接帮审稿人写好了退稿理由。
 - **一眼识别的 AI 骨架与专硕公文腔**：满篇“双截棍对仗小标题 + 字数高度均等的豆腐块段落 + 句句轮换‘此外/与此同时/进一步来看’ + 每段末尾挂分号免责尾巴”，写专硕案例对策又瞬间切回“压实责任、以……为抓手、兜牢底线”的公文报告腔。
 
-本项目经 **76 篇跨学科中文核心期刊全文（近百万字、11 类学科）与 1,117 个真实章节切片**校准，把学术共同体的论证习惯、语篇节奏与国标文字规范落进规则和离线核对器里。
+本项目经 **81 篇跨学科中文核心期刊全文（覆盖 11 类学科）与 1,117 个真实章节切片**校准，把学术共同体的论证习惯、语篇节奏与国标文字规范落进规则和离线核对器里。
 
 ## 效果对比
 
@@ -61,8 +61,8 @@
 - **分体裁精准成稿**：覆盖经管/社科实证、工科系统与算法消融、专硕（MPA/MBA）案例诊断、自然/医学湿实验（IMRaD）、人文史料与法学规范、开题报告及独立文献综述，按学科自然统一第一人称（本文 / 本研究 / 笔者）与章节层级。
 - **模板优先与现行国标护航**：优先遵循目标期刊与学校有效细则，以 `GB/T 7713.1-2025`（学位论文）、`GB/T 7713.2-2022`（学术论文）、`GB/T 7714-2025`（参考文献）与 `GB/T 6447-2025`（摘要）补位，同步核查 `GB/T 15835` / `GB/T 15834` 数值、标点与易混词。
 - **七维学术冷审与 3 个零依赖本地只读扫描器（按需自动调用，不上传稿件）**：
-  - `citation_audit.py`：核对正文引文覆盖率（兼容顺序编码、著者—出版年、页下注与 Word 内置脚注）、顺序递增、二手“转引自”映射及文后参考文献双向一一对应。
-  - `prose_lint.py`：定位 AI 机械骨架、段长/句长均等豆腐块、高频轮换句首路标、连续无实证锚点长段、轻动词聚簇、综述报菜名、万能空帽标题、公文腔与禁用成语、`p = 0.000` / 百分数量词杂糅 / 直接引语句号外置 / 代码风下标等风险，兼容 Word 表格脚注、LaTeX 与理工科圆点句号。
+  - `citation_audit.py`：核对正文引文覆盖率（兼容顺序编码、著者—出版年、页下注与 Word 内置脚注）、顺序递增、混合引文制式、二手“转引自”映射、空壳文献栏及文后参考文献双向一一对应，避免误把年份方括号、审图号或案号判作引文。
+  - `prose_lint.py`：定位正文占位符/编辑旁白/自审尾注残留、AI 机械骨架与豆腐块段落、句首路标高频轮换、无引文综述段与综述报菜名、表文极值排序与行内算术错算、分母口径与条款条件漂移、法学结案口径与比值置信区间量纲错配、公文腔与禁用成语、`p = 0.000` / 破损引号 / 代码风下标等风险，经 81 篇真实发表核心期刊零误报校准，兼容 Word 表格脚注、LaTeX 与理工科圆点句号。
   - `manuscript_audit.py`：跨章合稿排查重复段、术语混用、中英文缩略词先使用后定义及 LaTeX `\label` / `\ref` 交叉引用缺失。
 
 ## 常见问题与已知局限

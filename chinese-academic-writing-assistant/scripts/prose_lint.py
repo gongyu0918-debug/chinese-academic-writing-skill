@@ -209,6 +209,21 @@ SEMANTIC_PATTERNS: tuple[Pattern, ...] = (
         r"|[“\"「][\u4e00-\u9fff]{2,5}[—－][\u4e00-\u9fff]{2,5}[—－][\u4e00-\u9fff]{2,5}[”\"」]\s*(?:的)?(?:新范式|新格局|新生态|新路径|新模式)",
         "核对是否为材料固有专名；避免自造三词破折号或加号口号标签替代具体机制论证。",
     ),
+    (
+        "medium",
+        "claim-strength-review",
+        "clause-drift-to-certainty",
+        r"(?:可能(?:源于|在于|由于|与|反映|受|存在)|或源于|或许(?:由于|源于|与)|一种候选解释|尚待检验)[^。！？\n]{2,90}[；;，,]\s*(?:由此可见|充分说明|必然导致|必然造成|必然引发|显然表明|显然说明|直接证实|确定无疑|证实了|本质上反映|也因此必然|由此必然|也因此导致)"
+        r"|(?:降低|调低|下调|压减)[^。！？；\n]{1,20}权重[^。！？；\n]{0,24}(?:将|便会|即可|必将)(?:完全|彻底)(?:消失|消除|杜绝)",
+        "候选推测须覆盖整句所有分句；前半句为“可能/或源于”等推测时，分号或逗号后不应滑回“由此可见/必然导致/也因此导致/直接证实”等实然定论；对策降权也不应断言不良激励“将完全消失”。",
+    ),
+    (
+        "medium",
+        "claim-strength-review",
+        "denominator-prevalence-shift",
+        r"患病率[^。！？；\n]{0,20}(?<![0-9.])\d+(?:\.\d+)?\s*[%％][^。！？；\n]{0,16}[，,]\s*其中[^。！？；\n]{0,24}(?:约?占|约为)\s*(?<![0-9.])\d+(?:\.\d+)?\s*[%％]",
+        "核对前项“总人群患病率”与后项“其中约占 X%”的分母是否一致，避免将普通人群患病率与患者子群内部构成比混用。",
+    ),
 )
 
 VAGUE_ATTRIBUTION_RE = re.compile(
@@ -288,12 +303,84 @@ DELIVERY_PATTERNS: tuple[Pattern, ...] = (
         "核对是否在复述写作规则；必要的研究范围限制应改成学术表述并就近放置。",
     ),
     (
+        "high",
+        "production-residue",
+        "self-audit-meta-leak",
+        r"(?:以上|上述|本文|本节)(?:论述|内容|正文)?(?:中)?[^。！？\n]{0,20}(?:哪些|区分了)(?:属于|来自)(?:外部|既有)?文献[^。！？\n]{0,30}(?:作者|本文)(?:框架|判断|观点)"
+        r"|(?:需要说明的是|需(?:要)?明确区分|特此说明)[：:，,][^。！？\n]{0,60}来自(?:既有|外部|他人)文献[^。！？\n]{0,60}(?:属(?:于)?(?:综述)?作者的?(?:框架|分析|判断)|不属(?:于)?(?:新的)?(?:实验|实证)发现)"
+        r"|(?:本稿|本文)已(?:严格)?区分(?:外部|他人)文献(?:观点)?与(?:本文|作者)(?:自身)?(?:框架|判断|发现)",
+        "删除正文末尾“哪些来自文献、哪些属作者框架、不属于实验发现”式自我核稿交账元话语。",
+    ),
+    (
+        "high",
+        "production-residue",
+        "note-reminder-leak",
+        r"(?:写作时(?:应|须|需|要)?(?:注意|统一|保持)[^。！？\n]{1,24}(?:口径|体例|格式|制式)|按统一口径(?:写作|撰写|处理)|"
+        r"验算(?:过程|如下|结果)\s*[:：]|(?:以下|此处)为(?:算术)?复算过程|笔记(?:中|里)?(?:提醒|备注|未载|仅写))",
+        "删除混入正文的素材笔记提醒、写作口径嘱咐或内部算术验算过程。",
+    ),
+    (
+        "medium",
+        "production-residue",
+        "prompt-compliance-narration",
+        r"(?:本稿|本文|以上正文|上述正文)(?:严格|均严格)?(?:依据|基于|限定在)(?:所给|已给|提供|上述|本轮)?(?:素材|资料|笔记|材料)(?:撰写|整理|写成|范围)"
+        r"|未(?:新增|编造|补充)(?:素材|材料|原文|笔记)(?:之)?外(?:的)?(?:新)?(?:文献|数据|事实|政策|信息)",
+        "删除回应写作指令或自证未编造的元话语，直接以学术正文呈现。",
+    ),
+    (
         "medium",
         "tail-note",
         "small-print-tail",
         r"(?:以上|上述)(?:内容|说明)[^。\n]{0,32}(?:不作为(?:结论|依据)|仅供参考)|(?:小字说明|免责声明|边界说明)[：:][^\n]{0,100}",
         "核对是否为重复兜底或制作型小字说明；真实研究限制应融入对应论断。",
     ),
+)
+
+BODY_ONLY_PURITY_PATTERNS: tuple[Pattern, ...] = (
+    (
+        "high",
+        "production-residue",
+        "unresolved-placeholder-in-body",
+        r"[（(\[【]\s*(?:(?:作者(?:与|和)?)?年份|作者|出处|页码|卷期|文献|数据|来源|引文|条目|详见)?\s*(?:待补(?:充|证|齐)?|待核(?:实|查|验|对)?|待确认|缺失待补)\s*[）)\]】]"
+        r"|[（(]\s*(?:作者|年份|出处|页码)\s*[:：]\s*(?:待补|待核|缺失)\s*[）)]",
+        "正式交付正文不应残留“（年份待补）”“（出处待核）”“[待补]”等未决占位符；缺书目时改用不编造的中性学术转述，待补清单剥离至正文之外。",
+    ),
+)
+
+TRAILING_EDITORIAL_NOTE_RE = re.compile(
+    r"(?m)^(?:---|===|\*\*\*)\s*\n+\s*(?:\*\*|__)?(?:注|说明|备注|编校说明|核补说明|待核事项|待核验事项|待补证提示|待补证事项|待补证说明|写作说明|参考文献核对|素材说明|素材摘录说明|后续核引|修订建议)(?:\*\*|__)?\s*[:：]"
+)
+STUB_BIBLIOGRAPHY_RE = re.compile(
+    r"(?m)^(?:#{1,6}\s*)?参考文献\s*$\n+(?:(?:\[\d+\]\s*[-–—~～]\s*\[\d+\]\s*)?[（(\[【]?(?:略|省略|此处略去|见原文|待补(?:充)?|从略)[^。\n]{0,24}[）)\]】]?\.?\s*$)"
+)
+UNTRACEABLE_DATA_SOURCE_RE = re.compile(
+    r"(?:数据来源|资料来源|来源)\s*[:：]\s*(?:相关权威发布|相关公开资料|公开统计资料|有关权威部门发布|相关公开报道|相关权威数据)\s*[。；;\n]?$"
+)
+PAGE_SPAN_ARITH_RE = re.compile(
+    r"(?:页码\s*[:：]?|第)\s*(?<![0-9.])(\d{1,4})\s*[—–\-~～至到]\s*(?<![0-9.])(\d{1,4})\s*页?[，,、\s]{0,3}共\s*(?<![0-9.])(\d{1,4})\s*页"
+)
+PER_UNIT_COST_ARITH_RE = re.compile(
+    r"(?:提升|提高|增加)\s*(?<![0-9.])(\d+(?:\.\d+)?)\s*个百分点[^。！？\n]{0,45}?(?:参数量?|耗时|延迟|速度)[^。！？\n]{0,15}?(?:增加|上升|下降|降低|消耗|代价)(?:了|约|为)?\s*(?<![0-9.])(\d+(?:\.\d+)?)[^。！？\n]{0,60}?每(?:提升|提高|增加)\s*1\s*个百分点[^。！？\n]{0,25}?(?:增加|消耗|代价|约需|对应|下降|降低)(?:了|约|为)?\s*(?<![0-9.])(\d+(?:\.\d+)?)"
+)
+JUDGMENT_TOTAL_CONFLICT_RE = re.compile(
+    r"(?:一审|二审)?判决(?:文书|案件)?(?:总数(?:为)?|[，,]?\s*共(?:得|计|有)?)\s*(?<![0-9.])\d+\s*件[^！？\n]{0,70}(?:调解|撤诉)"
+    r"|(?:一审|二审)?判决(?:案件)?总数[^。！？\n]{0,60}(?:调解|撤诉)"
+)
+RATIO_CI_SCALE_MISMATCH_RE = re.compile(
+    r"风险(?:增加|提高|升高|上升|降低|下降)(?:了|约)?\s*(?<![0-9.])\d+(?:\.\d+)?\s*[%％]\s*[（(]\s*(?:95\s*[%％]\s*CI|CI)\s*[:：=]?\s*[012]\.\d+\s*[—–\-~～,，]\s*\d+\.\d+\s*[）)]"
+)
+BROKEN_ADJACENT_QUOTE_RE = re.compile(r"[，,；;]\s*”\s*“")
+REVIEW_PROGRESS_HEAD_RE = re.compile(
+    r"^(?:#{1,4}\s*)?(?:[一二三四五六七八九十]+、|\d+(?:\.\d+)*\s+)?[^\n]{0,20}(?:研究进展|国内外研究现状|研究现状|文献综述|前沿进展|治疗策略进展)[^\n]{0,20}$"
+)
+FROM_TO_PCT_ARITH_RE = re.compile(
+    r"由\s*(?<![0-9.])(\d+(?:\.\d+)?)\s*(?:[\u4e00-\u9fffA-Za-z/%％]{0,6})\s*(?:降至|降到|下降至|减少至|压缩至|升至|升到|提高至|增加至|增至)\s*(?<![0-9.])(\d+(?:\.\d+)?)\s*(?:[\u4e00-\u9fffA-Za-z/%％]{0,6})\s*[（(]\s*(?:下降|降低|减少|降幅|上升|提高|增加|增幅|提升)(?:了|约|达|为)?\s*(?<![0-9.])(\d+(?:\.\d+)?)\s*[%％]\s*[）)]"
+)
+PP_DIFF_ARITH_RE = re.compile(
+    r"(?<![0-9.])(\d+(?:\.\d+)?)\s*[%％](?![A-Za-z])[^。！？；\n]{0,28}?(?:与|和|比|较|而|但|降至|升至|提高至|增至|下降至)[^。！？；\n]{0,28}?(?<![0-9.])(\d+(?:\.\d+)?)\s*[%％](?![A-Za-z])[^。！？；\n]{0,20}?(?:落差|相差|高出|低于|提高|下降|提升|降低|增加|减少)(?:了|约|为|达)?\s*(?<![0-9.])(\d+(?:\.\d+)?)\s*个百分点"
+)
+BETA_SD_ARITH_RE = re.compile(
+    r"(?:系数|β)\s*(?:为|=|＝)?\s*(?<![0-9.])(-?\d+\.\d+)[^。！？；\n]{0,40}?每(?:提高|增加)\s*1\s*个标准差\s*[（(]\s*(?<![0-9.])(\d+\.\d+)\s*[）)][^。！？；\n]{0,35}?(?:增加|提高|上升|下降|减少)(?:约|为)?\s*(?<![0-9.])(-?\d+\.\d+)"
 )
 
 # Final-body candidates for negative wrap-up tails.  Loaded only in body-only and
@@ -504,8 +591,8 @@ FORMAT_PATTERNS: tuple[Pattern, ...] = (
         "low",
         "format",
         "code-style-subscript",
-        r"(?<![A-Za-z0-9_\\/])(?:AP|mAP|AR|F|R|H|p|x|y|X|Y|L|T)_(?:[smlijk012]|50|75|max|min|avg|pre|post)(?![A-Za-z0-9_])",
-        "正文中的指标或变量下标宜使用规范上下标排版（如 $\\mathrm{AP}_s$、$F_1$、$R^2$），避免裸写代码风下划线。",
+        r"(?<![A-Za-z0-9_\\/])(?:(?:AP|mAP|AR|F|R|H|p|t|x|y|X|Y|L|T)_(?:[smlijk012]|50|75|max|min|avg|pre|post)|S_BET|[Pp]_interaction)(?![A-Za-z0-9_])",
+        "正文中的指标或变量下标宜使用规范上下标排版（如 $\\mathrm{AP}_s$、$S_{\\mathrm{BET}}$、$P_{\\mathrm{interaction}}$、$F_1$、$R^2$），避免裸写代码风下划线。",
     ),
     (
         "low",
@@ -1197,6 +1284,11 @@ def _sentence_bounds_outside_parens(raw_line: str, start: int, end: int) -> tupl
     return sent_start, sent_end
 
 
+VAGUE_PRIOR_GENERALIZATION_RE = re.compile(
+    r"(?:既有|已有|现有|以往|先前|前期)(?:研究|文献|学者)(?:多|大多|普遍|一般|往往|主要)(?:采用|基于|集中于|聚焦于|侧重|局限|存在|忽略|未|缺乏|依赖|认为|指出|显示|表明)"
+)
+
+
 def vague_attribution_findings(
     path_label: str,
     lines: list[str],
@@ -1205,6 +1297,7 @@ def vague_attribution_findings(
 ) -> list[Finding]:
     """Flag vague attributions unless the enclosing sentence already contains a citation."""
     findings: list[Finding] = []
+    uncited_gen_hits: list[tuple[int, int, str, str]] = []
     for line_index, candidate in enumerate(visible[:line_limit]):
         raw_line = lines[line_index]
         for match in VAGUE_ATTRIBUTION_RE.finditer(candidate):
@@ -1226,6 +1319,29 @@ def vague_attribution_findings(
                     advice="核对相邻引用与来源层级；无可回查来源时不要保留模糊背书。",
                 )
             )
+        for match in VAGUE_PRIOR_GENERALIZATION_RE.finditer(candidate):
+            sent_start, sent_end = _sentence_bounds_outside_parens(raw_line, match.start(), match.end())
+            if SENTENCE_CITATION_RE.search(raw_line[sent_start:sent_end]):
+                continue
+            uncited_gen_hits.append(
+                (line_index + 1, match.start() + 1, raw_line[match.start() : match.end()], raw_line.strip()[:56])
+            )
+    if len(uncited_gen_hits) >= 2:
+        ln, col, mtxt, ex_line = uncited_gen_hits[0]
+        findings.append(
+            Finding(
+                path=path_label,
+                line=ln,
+                column=col,
+                severity="low",
+                category="evidence-review",
+                pattern_id="uncited-prior-studies-generalization",
+                match=mtxt,
+                count=len(uncited_gen_hits),
+                excerpt=ex_line,
+                advice=f"全稿出现 {len(uncited_gen_hits)} 处无引文支撑的“既有/已有研究多……”概括断言；请保留原引文标号或限定在已读材料范围。",
+            )
+        )
     return findings
 
 
@@ -2421,6 +2537,17 @@ EXTERNAL_NOTE_TITLES = (
     "待补充事项",
     "需补充信息",
     "待补充材料",
+    "待核事项",
+    "待核验事项",
+    "待补证提示",
+    "待补证事项",
+    "待补证说明",
+    "核补说明",
+    "编校说明",
+    "后续核引",
+    "素材说明",
+    "素材摘录说明",
+    "修订说明",
     "风险提醒",
     "核验提示",
     "写作说明",
@@ -2430,6 +2557,7 @@ EXTERNAL_NOTE_PREFIX = re.compile(
     r"^(?:#{1,6}\s*|[一二三四五六七八九十]+、|\d+[.、．]|第[一二三四五六七八九十百\d]+[章节部分]|[（(][一二三四五六七八九十\d]+[)）])\s*"
 )
 EXTERNAL_NOTE_BOUNDARY = "：:，,。（()）【】 \t"
+MARKDOWN_EMPH_RE = re.compile(r"(?:\*\*|__)(.+?)(?:\*\*|__)")
 
 
 def unexpected_external_note_findings(
@@ -2441,11 +2569,33 @@ def unexpected_external_note_findings(
     """Flag production-note headings inside a final body delivered without them."""
     if delivery_mode not in ("body-only", "body-with-suggestions"):
         return []
+    findings: list[Finding] = []
+    scan_text = "\n".join(visible[:line_limit])
+    if delivery_mode == "body-only":
+        for m in TRAILING_EDITORIAL_NOTE_RE.finditer(scan_text):
+            ln = scan_text.count("\n", 0, m.start()) + 1
+            snippet = m.group(0).replace("\n", " ").strip()[:56]
+            findings.append(
+                Finding(
+                    path=path_label,
+                    line=ln,
+                    column=1,
+                    severity="high",
+                    category="production-residue",
+                    pattern_id="trailing-editorial-note",
+                    match=snippet,
+                    count=1,
+                    excerpt=snippet,
+                    advice="只交正文的终稿不应在分隔线后附带“注/说明/待核事项/待补证提示”等编校旁白，请移出正文。",
+                )
+            )
+            break
     for line_index, line in enumerate(visible[:line_limit]):
         stripped = line.strip()
         if not stripped:
             continue
-        remainder = EXTERNAL_NOTE_PREFIX.sub("", stripped, count=1).strip()
+        unwrapped = MARKDOWN_EMPH_RE.sub(r"\1", stripped)
+        remainder = EXTERNAL_NOTE_PREFIX.sub("", unwrapped, count=1).strip()
         remainder = re.sub(r"^[（(][一二三四五六七八九十\d]+[)）]\s*", "", remainder)
         for title in EXTERNAL_NOTE_TITLES:
             if not remainder.startswith(title):
@@ -2453,7 +2603,7 @@ def unexpected_external_note_findings(
             tail = remainder[len(title) :].strip()
             if tail and tail[0] not in EXTERNAL_NOTE_BOUNDARY:
                 continue
-            return [
+            findings.append(
                 Finding(
                     path=path_label,
                     line=line_index + 1,
@@ -2461,13 +2611,420 @@ def unexpected_external_note_findings(
                     severity="high",
                     category="production-residue",
                     pattern_id="unexpected-external-note",
-                    match=stripped,
+                    match=stripped[:56],
                     count=1,
                     excerpt=stripped[:56],
-                    advice="只交付正文的终稿不应附带待确认、需补充、风险提醒等制作性说明；移出正文或并入正文后建议。",
+                    advice="只交付正文的终稿不应附带待确认、待核事项、待补证提示或编校说明；移出正文或并入正文后建议。",
                 )
+            )
+            return findings
+    return findings
+
+
+def body_integrity_and_arithmetic_findings(
+    path_label: str,
+    lines: list[str],
+    visible: list[str],
+    line_limit: int,
+    *,
+    include_format: bool,
+) -> list[Finding]:
+    """Deterministic checks for stub bibliography, untraceable data footnotes, and inline arithmetic conflicts."""
+    findings: list[Finding] = []
+    full_text = "\n".join(lines)
+    for m in STUB_BIBLIOGRAPHY_RE.finditer(full_text):
+        ln = full_text.count("\n", 0, m.start()) + 1
+        snippet = m.group(0).replace("\n", " ").strip()[:56]
+        findings.append(
+            Finding(
+                path=path_label,
+                line=ln,
+                column=1,
+                severity="medium",
+                category="production-residue",
+                pattern_id="stub-bibliography",
+                match=snippet,
+                count=1,
+                excerpt=snippet,
+                advice="正文不应保留“[1]-[N]（略）”等空壳参考文献栏；应补全已核实文献条目或在片段交付中省略参考文献标题。",
+            )
+        )
+    if not include_format:
+        return findings
+    body_text = "\n".join(visible[:line_limit])
+    raw_body_text = "\n".join(lines[:line_limit])
+    for m in BROKEN_ADJACENT_QUOTE_RE.finditer(raw_body_text):
+        ln = raw_body_text.count("\n", 0, m.start()) + 1
+        findings.append(
+            Finding(
+                path=path_label,
+                line=ln,
+                column=1,
+                severity="high",
+                category="punctuation",
+                pattern_id="broken-adjacent-quote",
+                match=m.group(0),
+                count=1,
+                excerpt=lines[ln - 1].strip()[:56],
+                advice="检测到异常相邻反/正引号序列（如“，”“”），请核对全段中文引号配对栈是否多出或漏配引号。",
+            )
+        )
+    # Check substantive literature-review / progress sections with zero citations
+    cur_rev_head: tuple[int, str] | None = None
+    cur_rev_buf: list[str] = []
+
+    def _flush_rev() -> None:
+        if cur_rev_head and cur_rev_buf:
+            sec_txt = "\n".join(cur_rev_buf)
+            cjk_n = sum(1 for ch in sec_txt if "\u4e00" <= ch <= "\u9fff")
+            if cjk_n >= 450 and not SENTENCE_CITATION_RE.search(sec_txt):
+                h_ln, h_txt = cur_rev_head
+                findings.append(
+                    Finding(
+                        path=path_label,
+                        line=h_ln,
+                        column=1,
+                        severity="medium",
+                        category="evidence-review",
+                        pattern_id="zero-citation-review-section",
+                        match=h_txt[:40],
+                        count=1,
+                        excerpt=h_txt[:56],
+                        advice=f"综述/研究进展类章节（约 {cjk_n} 字）全文零引文标记，请核对是否遗漏原素材文献标号或存在无出处断言。",
+                    )
+                )
+
+    for idx_ln, raw_ln in enumerate(lines[:line_limit], 1):
+        st = raw_ln.strip()
+        if re.match(r"^(?:#{1,4}\s|[一二三四五六七八九十]+、|\d+(?:\.\d+)*\s+[\u4e00-\u9fff])", st) and len(st) <= 45:
+            _flush_rev()
+            cur_rev_head = (idx_ln, st) if REVIEW_PROGRESS_HEAD_RE.match(st) else None
+            cur_rev_buf = []
+        elif cur_rev_head:
+            cur_rev_buf.append(st)
+    _flush_rev()
+    for m in UNTRACEABLE_DATA_SOURCE_RE.finditer(body_text):
+        ln = body_text.count("\n", 0, m.start()) + 1
+        findings.append(
+            Finding(
+                path=path_label,
+                line=ln,
+                column=1,
+                severity="medium",
+                category="format",
+                pattern_id="untraceable-data-source",
+                match=m.group(0).strip()[:56],
+                count=1,
+                excerpt=lines[ln - 1].strip()[:56],
+                advice="数据或资料来源脚注须具名具体发布主体、数据库或文献出处，避免使用不可追溯的“相关权威发布/公开统计资料”。",
+            )
+        )
+    for m in PAGE_SPAN_ARITH_RE.finditer(body_text):
+        a, b, c = int(m.group(1)), int(m.group(2)), int(m.group(3))
+        if b >= a and (b - a + 1) != c:
+            ln = body_text.count("\n", 0, m.start()) + 1
+            findings.append(
+                Finding(
+                    path=path_label,
+                    line=ln,
+                    column=1,
+                    severity="high",
+                    category="format",
+                    pattern_id="inline-arithmetic-mismatch",
+                    match=m.group(0),
+                    count=1,
+                    excerpt=lines[ln - 1].strip()[:56],
+                    advice=f"页码区间 {a}—{b} 对应总页数应为 {b - a + 1} 页而非 {c} 页，请核实原始刊期信息。",
+                )
+            )
+    for m in FROM_TO_PCT_ARITH_RE.finditer(body_text):
+        a, b, pct = float(m.group(1)), float(m.group(2)), float(m.group(3))
+        if a > 0:
+            exp = abs(b - a) / a * 100.0
+            if abs(exp - pct) > 0.6:
+                ln = body_text.count("\n", 0, m.start()) + 1
+                findings.append(
+                    Finding(
+                        path=path_label,
+                        line=ln,
+                        column=1,
+                        severity="high",
+                        category="format",
+                        pattern_id="inline-arithmetic-mismatch",
+                        match=m.group(0)[:56],
+                        count=1,
+                        excerpt=lines[ln - 1].strip()[:56],
+                        advice=f"由 {a:g} 变动至 {b:g} 的相对变动幅度约为 {exp:.1f}%，与括号内所写 {pct:g}% 不一致，请复算。",
+                    )
+                )
+    for m in PP_DIFF_ARITH_RE.finditer(body_text):
+        a, b, diff = float(m.group(1)), float(m.group(2)), float(m.group(3))
+        exp = abs(a - b)
+        if abs(exp - diff) > 0.15:
+            ln = body_text.count("\n", 0, m.start()) + 1
+            findings.append(
+                Finding(
+                    path=path_label,
+                    line=ln,
+                    column=1,
+                    severity="high",
+                    category="format",
+                    pattern_id="inline-arithmetic-mismatch",
+                    match=m.group(0)[:56],
+                    count=1,
+                    excerpt=lines[ln - 1].strip()[:56],
+                    advice=f"{a:g}% 与 {b:g}% 的百分点差值应为 {exp:.2f} 个百分点，与所写 {diff:g} 个百分点不一致，请复算。",
+                )
+            )
+    for m in BETA_SD_ARITH_RE.finditer(body_text):
+        beta, sd, eff = float(m.group(1)), float(m.group(2)), float(m.group(3))
+        exp = abs(beta * sd)
+        if abs(exp - abs(eff)) > max(0.005, 0.03 * exp):
+            ln = body_text.count("\n", 0, m.start()) + 1
+            findings.append(
+                Finding(
+                    path=path_label,
+                    line=ln,
+                    column=1,
+                    severity="high",
+                    category="format",
+                    pattern_id="inline-arithmetic-mismatch",
+                    match=m.group(0)[:56],
+                    count=1,
+                    excerpt=lines[ln - 1].strip()[:56],
+                    advice=f"系数 {beta:g} × 1 个标准差 {sd:g} 对应绝对变动约为 {exp:.4g}，与正文所写 {eff:g} 不符，请复算。",
+                )
+            )
+    for m in PER_UNIT_COST_ARITH_RE.finditer(body_text):
+        gain, tot_cost, unit_cost = float(m.group(1)), float(m.group(2)), float(m.group(3))
+        if gain >= 1.3 and abs(tot_cost - unit_cost) < 0.05:
+            ln = body_text.count("\n", 0, m.start()) + 1
+            findings.append(
+                Finding(
+                    path=path_label,
+                    line=ln,
+                    column=1,
+                    severity="high",
+                    category="format",
+                    pattern_id="inline-arithmetic-mismatch",
+                    match=m.group(0)[:56],
+                    count=1,
+                    excerpt=lines[ln - 1].strip()[:56],
+                    advice=f"提升 {gain:g} 个百分点对应总代价 {tot_cost:g}，折算每提升 1 个百分点应先除以 {gain:g}（约 {tot_cost/gain:.2f}），不应直接照抄总代价 {unit_cost:g}。",
+                )
+            )
+    for m in JUDGMENT_TOTAL_CONFLICT_RE.finditer(body_text):
+        ln = body_text.count("\n", 0, m.start()) + 1
+        findings.append(
+            Finding(
+                path=path_label,
+                line=ln,
+                column=1,
+                severity="high",
+                category="format",
+                pattern_id="total-vs-subset-term-conflict",
+                match=m.group(0)[:56],
+                count=1,
+                excerpt=lines[ln - 1].strip()[:56],
+                advice="包含调解或撤诉结案的案件总体不应统称为“判决总数/一审判决共 N 件”，请改称“涉案/受理一审案件共 N 件”。",
+            )
+        )
+    for m in RATIO_CI_SCALE_MISMATCH_RE.finditer(body_text):
+        ln = body_text.count("\n", 0, m.start()) + 1
+        findings.append(
+            Finding(
+                path=path_label,
+                line=ln,
+                column=1,
+                severity="medium",
+                category="format",
+                pattern_id="ratio-ci-scale-mismatch",
+                match=m.group(0)[:56],
+                count=1,
+                excerpt=lines[ln - 1].strip()[:56],
+                advice="将 HR/OR 换算为风险增幅百分比后不应直接紧挂未换算的比值尺度 95% CI；宜先报 HR/OR 原值配原 CI 或同步换算区间。",
+            )
+        )
+    findings.extend(table_extrema_and_order_findings(path_label, lines, line_limit))
+    return findings
+
+
+def _parse_markdown_tables(lines: list[str]) -> list[tuple[list[str], list[list[str]]]]:
+    tables: list[tuple[list[str], list[list[str]]]] = []
+    idx = 0
+    while idx < len(lines):
+        if "|" in lines[idx] and idx + 1 < len(lines) and re.match(r"^\s*\|?\s*:?-{2,}:?\s*\|", lines[idx + 1]):
+            header = [c.strip() for c in lines[idx].strip().strip("|").split("|")]
+            idx += 2
+            rows: list[list[str]] = []
+            while idx < len(lines) and "|" in lines[idx] and lines[idx].strip():
+                cells = [c.strip() for c in lines[idx].strip().strip("|").split("|")]
+                if len(cells) >= 2:
+                    rows.append(cells)
+                idx += 1
+            if len(rows) >= 2:
+                tables.append((header, rows))
+        else:
+            idx += 1
+    return tables
+
+
+def table_extrema_and_order_findings(path_label: str, lines: list[str], line_limit: int) -> list[Finding]:
+    """Deterministically verify prose extrema (max/min) and pairwise comparisons against Markdown tables."""
+    findings: list[Finding] = []
+    tables = _parse_markdown_tables(lines[:line_limit])
+    if not tables:
+        return findings
+    seen_keys: set[tuple[int, str]] = set()
+    for header, rows in tables:
+        parsed_rows: list[tuple[str, dict[int, float]]] = []
+        for row in rows:
+            raw_name = re.sub(r"[（(][^）)]*[）)]", "", row[0]).strip(" *`")
+            if len(raw_name) < 2:
+                continue
+            vals: dict[int, float] = {}
+            for ci in range(1, min(len(header), len(row))):
+                m_num = re.search(r"(?<![A-Za-z0-9.])(-?\d+(?:\.\d+)?)", row[ci])
+                if m_num:
+                    vals[ci] = float(m_num.group(1))
+            if vals:
+                parsed_rows.append((raw_name, vals))
+        if len(parsed_rows) < 2:
+            continue
+        all_row_text = " ".join(rn for rn, _ in parsed_rows)
+        col_kws: dict[int, list[str]] = {}
+        raw_col_tokens: dict[int, list[str]] = {}
+        for ci in range(1, len(header)):
+            toks = [
+                k
+                for k in re.findall(r"[\u4e00-\u9fff]{2,6}|[A-Za-z][A-Za-z0-9_+/\-]{2,10}", header[ci])
+                if k not in ("均值", "单位", "对照", "样本", "指标", "标准差") and k not in all_row_text
             ]
-    return []
+            raw_col_tokens[ci] = toks
+        # Keep only tokens unique to a single column so multi-column tables never cross-match metrics
+        tok_freq: dict[str, int] = {}
+        for toks in raw_col_tokens.values():
+            for t in set(toks):
+                tok_freq[t] = tok_freq.get(t, 0) + 1
+        for ci, toks in raw_col_tokens.items():
+            uniq = [t for t in toks if tok_freq.get(t, 0) == 1]
+            if uniq:
+                col_kws[ci] = uniq
+        for ln_idx, raw_ln in enumerate(lines[:line_limit], 1):
+            st = raw_ln.strip()
+            if not st or (st.startswith("|") and "|" in st[1:]):
+                continue
+            for sent in re.split(r"[。！？]", st):
+                if len(sent) < 8:
+                    continue
+                for rname, rvals in parsed_rows:
+                    if rname not in sent:
+                        continue
+                    for ci, val in rvals.items():
+                        kws = col_kws.get(ci) or []
+                        if not kws or not any(kw in sent for kw in kws):
+                            continue
+                        col_all = [(rn, rv[ci]) for rn, rv in parsed_rows if ci in rv]
+                        if len(col_all) < 3:
+                            continue
+                        m_max = re.search(
+                            rf"{re.escape(rname)}([^，,；;]{{0,35}})(?:为|是|达)?[^，,；;]{{0,12}}(?:四[个种]?样品中|各[组种]?中|所有[^，,；;]{{0,6}}中|全表|其中)?(?:最大|最高)",
+                            sent,
+                        )
+                        if m_max and any(kw in m_max.group(1) for kw in kws):
+                            real_max = max(v for _, v in col_all)
+                            if val < real_max - 1e-6 and (ln_idx, f"max:{rname}:{ci}") not in seen_keys:
+                                seen_keys.add((ln_idx, f"max:{rname}:{ci}"))
+                                findings.append(
+                                    Finding(
+                                        path=path_label,
+                                        line=ln_idx,
+                                        column=1,
+                                        severity="high",
+                                        category="format",
+                                        pattern_id="table-extrema-or-order-conflict",
+                                        match=m_max.group(0)[:56],
+                                        count=1,
+                                        excerpt=st[:56],
+                                        advice=f"表中 {rname} 的“{header[ci]}”为 {val:g}，小于同列真实最大值 {real_max:g}，正文极值判断与表格矛盾。",
+                                    )
+                                )
+                        m_min = re.search(
+                            rf"{re.escape(rname)}([^，,；;]{{0,35}})(?:为|是|达)?[^，,；;]{{0,12}}(?:四[个种]?样品中|各[组种]?中|所有[^，,；;]{{0,6}}中|全表|其中)?(?:最小|最低)",
+                            sent,
+                        )
+                        if m_min and any(kw in m_min.group(1) for kw in kws):
+                            real_min = min(v for _, v in col_all)
+                            if val > real_min + 1e-6 and (ln_idx, f"min:{rname}:{ci}") not in seen_keys:
+                                seen_keys.add((ln_idx, f"min:{rname}:{ci}"))
+                                findings.append(
+                                    Finding(
+                                        path=path_label,
+                                        line=ln_idx,
+                                        column=1,
+                                        severity="high",
+                                        category="format",
+                                        pattern_id="table-extrema-or-order-conflict",
+                                        match=m_min.group(0)[:56],
+                                        count=1,
+                                        excerpt=st[:56],
+                                        advice=f"表中 {rname} 的“{header[ci]}”为 {val:g}，大于同列真实最小值 {real_min:g}，正文极值判断与表格矛盾。",
+                                    )
+                                )
+                present = [(rn, rv) for rn, rv in parsed_rows if rn in sent]
+                if len(present) >= 2:
+                    for i1 in range(len(present)):
+                        for i2 in range(len(present)):
+                            if i1 == i2:
+                                continue
+                            r1, v1 = present[i1]
+                            r2, v2 = present[i2]
+                            for ci in set(v1) & set(v2):
+                                kws = col_kws.get(ci) or []
+                                for kw in kws:
+                                    m_gt = re.search(
+                                        rf"{re.escape(r1)}[^，,；;]{{0,18}}{re.escape(kw)}[^，,；;]{{0,14}}(?:显著)?(?:高于|大于)[^，,；;]{{0,12}}{re.escape(r2)}",
+                                        sent,
+                                    )
+                                    if m_gt and v1[ci] < v2[ci] - 1e-6 and (ln_idx, f"gt:{r1}:{r2}:{ci}") not in seen_keys:
+                                        seen_keys.add((ln_idx, f"gt:{r1}:{r2}:{ci}"))
+                                        findings.append(
+                                            Finding(
+                                                path=path_label,
+                                                line=ln_idx,
+                                                column=1,
+                                                severity="high",
+                                                category="format",
+                                                pattern_id="table-extrema-or-order-conflict",
+                                                match=m_gt.group(0)[:56],
+                                                count=1,
+                                                excerpt=st[:56],
+                                                advice=f"表中 {r1}（{v1[ci]:g}）低于 {r2}（{v2[ci]:g}），正文比较方向与表格相反。",
+                                            )
+                                        )
+                                        break
+                                    m_lt = re.search(
+                                        rf"{re.escape(r1)}[^，,；;]{{0,18}}{re.escape(kw)}[^，,；;]{{0,14}}(?:显著)?(?:低于|小于)[^，,；;]{{0,12}}{re.escape(r2)}",
+                                        sent,
+                                    )
+                                    if m_lt and v1[ci] > v2[ci] + 1e-6 and (ln_idx, f"lt:{r1}:{r2}:{ci}") not in seen_keys:
+                                        seen_keys.add((ln_idx, f"lt:{r1}:{r2}:{ci}"))
+                                        findings.append(
+                                            Finding(
+                                                path=path_label,
+                                                line=ln_idx,
+                                                column=1,
+                                                severity="high",
+                                                category="format",
+                                                pattern_id="table-extrema-or-order-conflict",
+                                                match=m_lt.group(0)[:56],
+                                                count=1,
+                                                excerpt=st[:56],
+                                                advice=f"表中 {r1}（{v1[ci]:g}）高于 {r2}（{v2[ci]:g}），正文比较方向与表格相反。",
+                                            )
+                                        )
+                                        break
+    return findings
 
 
 def unbalanced_findings(
@@ -2538,7 +3095,14 @@ def scan(
         findings.extend(
             unexpected_external_note_findings(path_label, visible, delivery_mode, line_limit)
         )
+    if delivery_mode == "body-only":
+        add_pattern_findings(findings, path_label, lines, visible, BODY_ONLY_PURITY_PATTERNS, line_limit)
     add_pattern_findings(findings, path_label, lines, visible, DELIVERY_PATTERNS, line_limit)
+    findings.extend(
+        body_integrity_and_arithmetic_findings(
+            path_label, lines, visible, line_limit, include_format=include_format
+        )
+    )
     if line_limit < len(lines):
         # Still guard against explicit AI-identity or thought-process leaks in suggestion appendices.
         suggestion_guard = tuple(p for p in DELIVERY_PATTERNS if p[2] in ("model-identity", "thought-process"))
