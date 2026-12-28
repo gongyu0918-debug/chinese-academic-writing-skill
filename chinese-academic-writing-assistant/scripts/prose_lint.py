@@ -18,6 +18,7 @@ import json
 import math
 import re
 import sys
+import unicodedata
 import zipfile
 from dataclasses import asdict, dataclass
 from pathlib import Path
@@ -2621,6 +2622,184 @@ def unexpected_external_note_findings(
     return findings
 
 
+DEFENSIVE_META_DISCLAIMER_RE = re.compile(
+    r"(?:"
+    r"(?:这是|此系|仅系|仅为|属于)[^。！？；\n]{0,12}(?:选样|抽样|样本选取|变量选取)理由[，,、；]?(?:而?不|并?非)[^。！？\n]{1,16}(?:研究发现|实证发现|研究结论|实证结论)"
+    r"|(?:并非|不是)对[^。！？，,\n]{2,18}的(?:因果|统计|净效应|置换效应)?识别"
+    r"|(?:是|系|属于)[^。！？，,\n]{0,18}待检验假说[，,、；]?(?:而?不|并?非)[^。！？\n]{1,18}(?:已获?验证|实证结论|研究结论|定论)"
+    r"|本文(?:将这一|对这一)[^。！？，,\n]{1,16}(?:定位|表述|提法)概括为[^。！？\n]{1,30}(?:而非|不是)"
+    r"|该(?:定义|概念|分类|框架|观点)并非本研究提出"
+    r"|不(?:属于|纳入)本文(?:的)?报告范围"
+    r"|(?:仅为|仅属|只是)描述性观察[，,；][^。！？\n]{0,20}(?:因果关系|统计显著性?)?尚(?:未|待)(?:验证|检验)"
+    r"|上述(?:内容|分析|讨论)不涉及实证(?:结果|检验)"
+    r"|(?:二者|两者)层次不同[，,；]?(?:在?统计上)?(?:也)?不能相互替代"
+    r"|该(?:阈值|标准|指标)是本研究采用的界定规则"
+    r"|并不构成本研究的核心问题"
+    r"|回答上述问题需要专门的(?:理论分析|识别设计|实证检验)"
+    r"|并非由[^。！？\n]{2,12}确定的实际"
+    r"|(?:这一|该)判断属于(?:由)?前述(?:证据|分析)引出的推论"
+    r")"
+)
+MONOTONIC_DEC_RE = re.compile(r"(?:逐年|连续|持续)(?:递减|下降|减少|回落|走低)")
+MONOTONIC_INC_RE = re.compile(r"(?:逐年|连续|持续)(?:递增|上升|增加|攀升|走高)")
+SERIES_ITEM_RE = re.compile(r"(\d+(?:\.\d+)?)\s*(万亿元|亿元|万元|%|％|万|亿|例|家|个|件|吨|元)")
+ENUM_SERIES_RE = re.compile(
+    r"(?:分年为|依次为|分别为|依次达到|分别达到|依次录得|分别录得|从\d{4}年到\d{4}年[^。！？；\n]{0,12})"
+    r"((?:\s*\d+(?:\.\d+)?\s*(?:万亿元|亿元|万元|%|％|万|亿|例|家|个|件|吨|元)[、,，和与及]?){3,})"
+)
+YEAR_VAL_SERIES_RE = re.compile(
+    r"(?:20\d{2}|19\d{2})\s*年[^。！？；\n]{0,16}?(\d+(?:\.\d+)?)\s*(万亿元|亿元|万元|%|％|万|亿|例|家|个|件|吨|元)"
+)
+
+
+def _strip_quotes_and_bib_for_overlap(text: str) -> str:
+    body = re.split(r"\n(?:#{1,3}\s*)?(?:参考文献|References|注\s*释)\b", text, maxsplit=1)[0]
+    body = re.sub(r"(?m)^[①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮⑯⑰⑱⑲⑳]\s+.*$", "", body)
+    body = re.sub(r"(?m)^\[\d+\]\s+.*$", "", body)
+    body = re.sub(r"“[^”\n]{4,200}”", "", body)
+    body = re.sub(r"《[^》\n]{2,80}》", "", body)
+    return body
+
+
+def source_overlap_findings(
+    path_label: str,
+    lines: list[str],
+    line_limit: int,
+    source_text: str,
+    *,
+    k: int = 13,
+    span_threshold: int = 22,
+    rate_threshold: float = 0.15,
+) -> list[Finding]:
+    """CNKI-style consecutive k-char CJK body overlap check against a reference/notes file."""
+    ref_clean = _strip_quotes_and_bib_for_overlap(source_text)
+    ref_cjk = "".join(re.findall(r"[\u4e00-\u9fff]", ref_clean))
+    if len(ref_cjk) < k:
+        return []
+    ref_grams = {ref_cjk[i : i + k] for i in range(len(ref_cjk) - k + 1)}
+
+    raw_body = "\n".join(lines[:line_limit])
+    body_clean = _strip_quotes_and_bib_for_overlap(raw_body)
+    cjk_chars: list[str] = []
+    cjk_lines: list[int] = []
+    for ln_no, raw_ln in enumerate(body_clean.split("\n"), 1):
+        for ch in raw_ln:
+            if "\u4e00" <= ch <= "\u9fff":
+                cjk_chars.append(ch)
+                cjk_lines.append(ln_no)
+    if len(cjk_chars) < k:
+        return []
+    a = "".join(cjk_chars)
+    cov = bytearray(len(a))
+    for i in range(len(a) - k + 1):
+        if a[i : i + k] in ref_grams:
+            for j in range(i, i + k):
+                cov[j] = 1
+
+    findings: list[Finding] = []
+    spans: list[tuple[int, int, str]] = []
+    idx = 0
+    while idx < len(a):
+        if cov[idx]:
+            end = idx
+            while end < len(a) and cov[end]:
+                end += 1
+            spans.append((end - idx, cjk_lines[idx], a[idx:end]))
+            idx = end
+        else:
+            idx += 1
+    rate = sum(cov) / len(a)
+    spans.sort(key=lambda x: x[0], reverse=True)
+    if rate >= rate_threshold:
+        top_ln = spans[0][1] if spans else 1
+        top_len = spans[0][0] if spans else 0
+        findings.append(
+            Finding(
+                path=path_label,
+                line=top_ln,
+                column=1,
+                severity="medium",
+                category="plagiarism-review",
+                pattern_id="source-verbatim-overlap",
+                match=f"13字重合率={rate*100:.1f}% (最长={top_len}字)",
+                count=len(spans),
+                excerpt=spans[0][2][:48] if spans else "",
+                advice="非引语正文与来料/参考文本的连续 13 字重合率偏高；请重构主谓语序与分句结构，保留专名与数据但打破整句照搬。",
+            )
+        )
+    reported = 0
+    for length, ln_no, span_txt in spans:
+        if length < span_threshold or reported >= 5:
+            break
+        findings.append(
+            Finding(
+                path=path_label,
+                line=ln_no,
+                column=1,
+                severity="medium",
+                category="plagiarism-review",
+                pattern_id="source-verbatim-overlap",
+                match=f"连续{length}字照搬: {span_txt[:28]}",
+                count=length,
+                excerpt=span_txt[:56],
+                advice="该段存在较长非引语连续照搬片段；请改换句法与叙述视角进行学术化降重，并核对原意不失真。",
+            )
+        )
+        reported += 1
+    return findings
+
+
+PHANTOM_TABLE_FIG_PTR_RE = re.compile(
+    r"(?:(?:见|列于|汇总于|详见|参见|如)\s*(表|图)\s*([0-9０-９]+(?:[-—.][0-9０-９]+)?)(?:\s*所示)?)"
+)
+MD_SECTION_HEADING_RE = re.compile(r"(?m)^#{2,4}\s+[\u4e00-\u9fff\d一二三四五六七八九十]")
+
+
+def phantom_table_or_figure_findings(path_label: str, lines: list[str], line_limit: int) -> list[Finding]:
+    """Flag Markdown drafts that explicitly point to 表 N / 图 N without any matching table or caption."""
+    body_lines = lines[:line_limit]
+    full_body = "\n".join(body_lines)
+    if not MD_SECTION_HEADING_RE.search(full_body):
+        return []
+    has_md_table = any(re.match(r"^\s*\|.+\|\s*$", ln) for ln in body_lines)
+    captions: set[tuple[str, str]] = set()
+    for ln in body_lines:
+        norm = unicodedata.normalize("NFKC", ln)
+        st = re.sub(r"^[#>*\s_]+", "", norm).strip()
+        m = re.match(r"^(表|图)\s*(\d+(?:[-—.]\d+)?)(?:\s|$|[：:.\-—（(【\u4e00-\u9fff])", st)
+        if m:
+            captions.add((m.group(1), m.group(2)))
+    findings: list[Finding] = []
+    for idx, ln in enumerate(body_lines, 1):
+        norm = unicodedata.normalize("NFKC", ln)
+        if re.search(r"(?:另附|略|未附|原稿|原文|附表|附图|待补|见附件)", norm):
+            continue
+        for m in PHANTOM_TABLE_FIG_PTR_RE.finditer(norm):
+            kind, num = m.group(1), m.group(2)
+            if (kind, num) in captions:
+                continue
+            if kind == "表" and has_md_table:
+                continue
+            pre = norm[max(0, m.start() - 8) : m.start()]
+            if re.search(r"(?:原|该|上述|文献|其|前述|附)", pre):
+                continue
+            findings.append(
+                Finding(
+                    path=path_label,
+                    line=idx,
+                    column=1,
+                    severity="medium",
+                    category="format",
+                    pattern_id="phantom-table-or-figure-ref",
+                    match=m.group(0),
+                    count=1,
+                    excerpt=ln.strip()[:56],
+                    advice=f"纯文本成稿点名“{m.group(0)}”，但全文未实际呈现对应{kind}或题注；请补出完整 Markdown 表格，或删去未实存的图表回指（确系图片另附时显式注明“图略/另附”）。",
+                )
+            )
+    return findings
+
+
 def body_integrity_and_arithmetic_findings(
     path_label: str,
     lines: list[str],
@@ -2649,6 +2828,23 @@ def body_integrity_and_arithmetic_findings(
                 advice="正文不应保留“[1]-[N]（略）”等空壳参考文献栏；应补全已核实文献条目或在片段交付中省略参考文献标题。",
             )
         )
+    for idx_ln, vis_ln in enumerate(visible[:line_limit], 1):
+        for m in DEFENSIVE_META_DISCLAIMER_RE.finditer(vis_ln):
+            snippet = m.group(0).strip()[:56]
+            findings.append(
+                Finding(
+                    path=path_label,
+                    line=idx_ln,
+                    column=1,
+                    severity="medium",
+                    category="production-residue",
+                    pattern_id="defensive-meta-disclaimer",
+                    match=snippet,
+                    count=1,
+                    excerpt=lines[idx_ln - 1].strip()[:56],
+                    advice="正文不应插入“这是选样理由，不是研究发现 / 并非已获验证的实证结论 / 该定义并非本研究提出”等自我审查式防御旁白；请通过克制学术动词与章节定位自然内化边界。",
+                )
+            )
     if not include_format:
         return findings
     body_text = "\n".join(visible[:line_limit])
@@ -2845,7 +3041,57 @@ def body_integrity_and_arithmetic_findings(
                 advice="将 HR/OR 换算为风险增幅百分比后不应直接紧挂未换算的比值尺度 95% CI；宜先报 HR/OR 原值配原 CI 或同步换算区间。",
             )
         )
+    # Monotonic trend contradiction check (e.g. "3.2万亿元、4.9万亿元、2.8万亿元，逐年递减")
+    for line_idx, vis_ln in enumerate(visible[:line_limit], 1):
+        for sent in re.split(r"[。！？]+", vis_ln):
+            is_dec = bool(MONOTONIC_DEC_RE.search(sent))
+            is_inc = bool(MONOTONIC_INC_RE.search(sent))
+            if is_dec == is_inc:
+                continue
+            series_list: list[list[float]] = []
+            for sm in ENUM_SERIES_RE.finditer(sent):
+                pairs = SERIES_ITEM_RE.findall(sm.group(1))
+                if len(pairs) >= 3 and len({u for _, u in pairs}) == 1:
+                    series_list.append([float(v) for v, _ in pairs])
+            if not series_list:
+                pairs = YEAR_VAL_SERIES_RE.findall(sent)
+                if len(pairs) >= 3 and len({u for _, u in pairs}) == 1:
+                    series_list.append([float(v) for v, _ in pairs])
+            for vals in series_list:
+                if is_dec and any(vals[i + 1] > vals[i] * 1.03 for i in range(len(vals) - 1)):
+                    findings.append(
+                        Finding(
+                            path=path_label,
+                            line=line_idx,
+                            column=1,
+                            severity="medium",
+                            category="format",
+                            pattern_id="monotonic-trend-contradiction",
+                            match=f"数值序列{vals}与“递减/下降”矛盾",
+                            count=1,
+                            excerpt=sent.strip()[:56],
+                            advice="同句所列数值序列并非单调递减（存在明显上升段），请改为“先升后降”或据实描述各期变动。",
+                        )
+                    )
+                    break
+                if is_inc and any(vals[i + 1] < vals[i] * 0.97 for i in range(len(vals) - 1)):
+                    findings.append(
+                        Finding(
+                            path=path_label,
+                            line=line_idx,
+                            column=1,
+                            severity="medium",
+                            category="format",
+                            pattern_id="monotonic-trend-contradiction",
+                            match=f"数值序列{vals}与“递增/上升”矛盾",
+                            count=1,
+                            excerpt=sent.strip()[:56],
+                            advice="同句所列数值序列并非单调递增（存在明显回落段），请据实描述波动走势。",
+                        )
+                    )
+                    break
     findings.extend(table_extrema_and_order_findings(path_label, lines, line_limit))
+    findings.extend(phantom_table_or_figure_findings(path_label, lines, line_limit))
     return findings
 
 
@@ -3069,6 +3315,7 @@ def scan(
     include_format: bool = False,
     include_structure: bool = False,
     delivery_mode: str = "generic",
+    source_text: str | None = None,
 ) -> list[Finding]:
     lines = text.replace("\r\n", "\n").replace("\r", "\n").split("\n")
     masks = protected_masks(lines)
@@ -3143,6 +3390,8 @@ def scan(
     if include_structure and delivery_mode != "review-only":
         findings.extend(structure_findings(path_label, lines, visible, line_limit, masks))
         findings.extend(significance_tail_cluster_findings(path_label, lines, visible, line_limit))
+    if source_text and delivery_mode != "review-only":
+        findings.extend(source_overlap_findings(path_label, lines, line_limit, source_text))
 
     unique: list[Finding] = []
     seen: set[tuple[str, int, int, str, str]] = set()
@@ -3199,6 +3448,10 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="Also extract DOCX marginal comments under a dedicated section.",
     )
+    parser.add_argument(
+        "--source",
+        help="Optional reference/notes file to check CNKI-style 13-char body verbatim overlap.",
+    )
     parser.add_argument("--strict", action="store_true", help="Return 1 when findings meet --fail-on; never rewrites.")
     parser.add_argument(
         "--fail-on",
@@ -3207,6 +3460,14 @@ def main(argv: list[str] | None = None) -> int:
         help="Severity threshold used only with --strict (default: high).",
     )
     args = parser.parse_args(argv)
+
+    source_text: str | None = None
+    if args.source:
+        try:
+            _, source_text = read_text(args.source, args.encoding)
+        except InputReadError as exc:
+            print(f"ERROR: {exc}", file=sys.stderr)
+            return 2
 
     findings: list[Finding] = []
     had_read_error = False
@@ -3229,6 +3490,7 @@ def main(argv: list[str] | None = None) -> int:
                 include_format=args.format,
                 include_structure=args.structure,
                 delivery_mode=args.delivery_mode,
+                source_text=source_text,
             )
         )
 
