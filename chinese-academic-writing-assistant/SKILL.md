@@ -1,6 +1,8 @@
 ---
 name: chinese-academic-writing-assistant
-description: 用于中文毕业论文、学位论文（本科/硕士/专硕 MPA·MBA/博士分章）、课程与期刊论文、开题报告及独立文献综述的选题提纲、起草改稿、论文润色、降 AI 味、按导师/审稿批注返修、参考文献与 GB/T 7714 核对及审稿；覆盖摘要、引言、研究现状、实证与消融实验、专硕案例对策、人文法学、讨论局限、致谢与必要英文，支持无素材先搭框架与长稿合稿体检。当用户要求写论文、改论文或审论文时触发（纯 Word 页面排版与公文不触发；严守事实不编造数据与文献）。
+description: 中文学术论文与毕业论文全流程写作、去AI味/学术降重润色、开题报告、文献综述、导师与外审返修（R&R）及审稿核对助手（基于 81 篇中文核心期刊校准，离线零编造数据与文献，内置核对脚本）。当用户需要写论文、写毕业论文（本科/硕士/专硕 MPA·MBA/博士分章）、课程或核心期刊/CSSCI 论文，无素材先定选题与搭提纲、据回归表/消融实验/调研台账起草正文、写开题报告（选题依据/研究现状/研究内容/技术路线）、横向综合写独立文献综述（摆脱报菜名）、论文去AI味与降AI率/学术降重改写（去模板腔与公文腔、降低与原稿笔记连续照搬，数据/公式/术语/引文一字不动）、按导师批注或期刊返修微创改稿并出对照表、只审不改查表文数值与逻辑、核对 GB/T 7714 参考文献、跨章合稿体检，或问“毕业论文/开题报告怎么开始”时优先使用（Chinese thesis, academic paper, proposal, literature review, de-AI polish, paraphrasing & GB/T 7714 review）。纯 Word 页眉页码排版、全英文论文全文、公文、代码与商业文案不触发。
+description_zh: 中文毕业论文与期刊论文写作、学术降重与去AI味（降AI率）、开题报告、文献综述、导师批注返修及审稿助手：严守零编造数据与文献，覆盖实证消融与专硕案例，内置离线核对器与 GB/T 7714 校验。
+description_en: Draft, paraphrase, de-AI polish, revise, and review Chinese theses, journal papers, proposals, and literature reviews—grounded strictly in your materials with zero fabricated data or citations.
 ---
 
 # 中文论文写作

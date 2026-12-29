@@ -1,9 +1,9 @@
 # 中文论文写作 Skill
 
-[![Version](https://img.shields.io/badge/version-0.2.9-blue)](https://github.com/gongyu0918-debug/chinese-academic-writing-skill/releases/tag/v0.2.9)
-[![ClawHub downloads: 3,608](https://img.shields.io/badge/ClawHub%20downloads-3%2C608-2f80ed)](https://clawhub.ai/gongyu0918-debug/chinese-academic-writing-assistant)
+[![Version](https://img.shields.io/badge/version-0.2.10-blue)](https://github.com/gongyu0918-debug/chinese-academic-writing-skill/releases/tag/v0.2.10)
+[![ClawHub downloads: 3,710](https://img.shields.io/badge/ClawHub%20downloads-3%2C710-2f80ed)](https://clawhub.ai/gongyu0918-debug/chinese-academic-writing-assistant)
 [![SkillHub downloads: 2.0w](https://img.shields.io/badge/SkillHub%20downloads-2.0w-2f855a)](https://skillhub.cn/skills/user_f3d82da7/chinese-academic-writing-assistant)
-[![WorkBuddy installs: 2.06w](https://img.shields.io/badge/WorkBuddy%20installs-2.06w-7c3aed)](https://www.workbuddy.cn/share/asset?extra_from=&resource_type=link&shareCode=cs261205KG3szjX3hTJUbUqjsrBnZ2&share_way=link&sig=EfDq68qvE9riaREQ)
+[![WorkBuddy installs: 2.35w](https://img.shields.io/badge/WorkBuddy%20installs-2.35w-7c3aed)](https://www.workbuddy.cn/share/asset?extra_from=&resource_type=link&shareCode=cs261205KG3szjX3hTJUbUqjsrBnZ2&share_way=link&sig=EfDq68qvE9riaREQ)
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
 帮 AI 像熟悉高校论文规范与期刊审稿口径的研究协作者一样，**严格依据你的材料与核验来源**，完成中文毕业/学位论文（本科/硕士/专硕 MPA·MBA/博士分章）、课程与期刊论文、开题报告和独立文献综述的提纲搭建、据材料起草、导师批注返修、去 AI 味润色、GB/T 7714 引文核对与独立审稿。
@@ -62,7 +62,7 @@
 - **模板优先与现行国标护航**：优先遵循目标期刊与学校有效细则，以 `GB/T 7713.1-2025`（学位论文）、`GB/T 7713.2-2022`（学术论文）、`GB/T 7714-2025`（参考文献）与 `GB/T 6447-2025`（摘要）补位，同步核查 `GB/T 15835` / `GB/T 15834` 数值、标点与易混词。
 - **七维学术冷审与 3 个零依赖本地只读扫描器（按需自动调用，不上传稿件）**：
   - `citation_audit.py`：核对正文引文覆盖率（兼容顺序编码、著者—出版年、页下注与 Word 内置脚注）、顺序递增、混合引文制式、二手“转引自”映射、空壳文献栏及文后参考文献双向一一对应，避免误把年份方括号、审图号或案号判作引文。
-  - `prose_lint.py`：定位正文占位符/编辑旁白/自审尾注残留、AI 机械骨架与豆腐块段落、句首路标高频轮换、无引文综述段与综述报菜名、表文极值排序与行内算术错算、分母口径与条款条件漂移、法学结案口径与比值置信区间量纲错配、公文腔与禁用成语、`p = 0.000` / 破损引号 / 代码风下标等风险，经 81 篇真实发表核心期刊零误报校准，兼容 Word 表格脚注、LaTeX 与理工科圆点句号。
+  - `prose_lint.py`：定位正文占位符/编辑旁白/防御性自审标签残留、AI 机械骨架与豆腐块段落、句首路标高频轮换、无引文综述段与综述报菜名、表文极值排序/数列单调性矛盾/行内算术错算、纯文本幽灵图表回指、分母口径与条款条件漂移、法学结案口径与比值置信区间量纲错配、公文腔与禁用成语、`p = 0.000` / 破损引号 / 代码风下标等风险，支持附加 `--source` 核查非引语正文与来料笔记的连续 13 字重合度；经 81 篇真实发表核心期刊零误报校准，兼容 Word 表格脚注、LaTeX 与理工科圆点句号。
   - `manuscript_audit.py`：跨章合稿排查重复段、术语混用、中英文缩略词先使用后定义及 LaTeX `\label` / `\ref` 交叉引用缺失。
 
 ## 构建方法
